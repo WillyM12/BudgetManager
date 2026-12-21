@@ -32,7 +32,7 @@ jobs:
         if: steps.config.outputs.ok == 'true'
         run: |
           printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          pnpm --filter @budget/scripts backup -- --out "$RUNNER_TEMP/backup"
+          pnpm --filter @budget/scripts backup --out "$RUNNER_TEMP/backup"
           rm -f "$RUNNER_TEMP/sa.json"
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json

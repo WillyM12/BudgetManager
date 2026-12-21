@@ -41,6 +41,8 @@ jobs:
           distribution: temurin
           java-version: '25'
       - run: pnpm test:rules
+      # Lancement réel des scripts par pnpm, comme au déploiement
+      - run: pnpm test:scripts
 
   e2e:
     name: Tests de bout en bout

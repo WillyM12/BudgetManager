@@ -120,7 +120,7 @@ Pour **production** uniquement :
 3. Simuler : le script vérifie le fichier, retrouve le foyer et affiche les totaux du premier mois, sans rien écrire. Les comparer à l'Excel.
 
    ```sh
-   FIREBASE_PROJECT_ID=<projet-prod> pnpm --filter @budget/scripts reprise -- --fichier <chemin>/reprise.json
+   FIREBASE_PROJECT_ID=<projet-prod> pnpm --filter @budget/scripts reprise --fichier <chemin>/reprise.json
    ```
 
 4. Écrire, en ajoutant `--apply --confirm <projet-prod>`. La reprise est rejouable : relancée après une correction du fichier, elle remplace ses propres documents sans créer de doublon.
@@ -140,5 +140,5 @@ Pour s'entraîner, la même commande fonctionne sur l'émulateur (`FIRESTORE_EMU
 
    ```sh
    FIREBASE_PROJECT_ID=<projet-recette> GOOGLE_APPLICATION_CREDENTIALS=cle-recette.json \
-     pnpm --filter @budget/scripts restore -- --file sauvegarde.json --confirm <projet-recette>
+     pnpm --filter @budget/scripts restore --file sauvegarde.json --confirm <projet-recette>
    ```

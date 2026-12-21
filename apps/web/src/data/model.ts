@@ -1,0 +1,84 @@
+/**
+ * Données du foyer telles que l'appli les manipule (docs/02-architecture.md §4).
+ * Les types métier viennent de @budget/core ; ce fichier ajoute le foyer.
+ */
+import type {
+  Category,
+  Charge,
+  Dated,
+  HouseholdSettings,
+  Income,
+  MemberSettings,
+} from '@budget/core';
+
+/** Version du schéma des données, pour les migrations (docs/02-architecture.md §8.3). */
+export const SCHEMA_VERSION = 1;
+
+export interface MemberProfile {
+  readonly firstName: string;
+}
+
+export interface Household {
+  readonly id: string;
+  /** Un ou deux uid, dans l'ordre d'arrivée : il fixe l'ordre d'affichage. */
+  readonly members: readonly string[];
+  readonly profiles: Readonly<Record<string, MemberProfile>>;
+}
+
+export interface HouseholdData {
+  readonly householdSettings: readonly Dated<HouseholdSettings>[];
+  readonly memberSettings: readonly Dated<MemberSettings>[];
+  readonly categories: readonly Category[];
+  readonly charges: readonly Charge[];
+  readonly incomes: readonly Income[];
+}
+
+export const EMPTY_DATA: HouseholdData = {
+  householdSettings: [],
+  memberSettings: [],
+  categories: [],
+  charges: [],
+  incomes: [],
+};
+
+export interface Invitation {
+  readonly code: string;
+  readonly hid: string;
+  /** Le créateur du foyer, seul membre à ce stade. */
+  readonly createdBy: string;
+  readonly inviterName: string;
+  readonly expiresAt: Date;
+}
+
+/** Catégories proposées à la création du foyer (spec §5.2). */
+export const INITIAL_CATEGORIES = [
+  'Logement',
+  'Vie courante',
+  'Enfant',
+  'Banque & santé',
+  'Crédits',
+] as const;
+
+/** Accès aux données. L'appli n'attend pas les écritures : Firestore les synchronise
+ * au retour du réseau (hors ligne, spec §7). */
+export interface Repository {
+  /** Foyer de l'utilisateur, `null` s'il n'en a pas. */
+  watchHousehold(uid: string, onChange: (household: Household | null) => void): () => void;
+  /** Données du foyer ; premier appel une fois toutes les collections chargées. */
+  watchData(hid: string, onChange: (data: HouseholdData) => void): () => void;
+
+  createHousehold(uid: string, firstName: string): Promise<string>;
+  updateProfile(hid: string, uid: string, profile: MemberProfile): Promise<void>;
+  createInvitation(hid: string, uid: string, inviterName: string): Promise<Invitation>;
+  getInvitation(code: string): Promise<Invitation | null>;
+  joinHousehold(invitation: Invitation, uid: string, firstName: string): Promise<void>;
+
+  saveHouseholdSettings(hid: string, settings: Dated<HouseholdSettings>): Promise<void>;
+  saveMemberSettings(hid: string, settings: Dated<MemberSettings>): Promise<void>;
+  saveIncome(hid: string, income: Income): Promise<void>;
+  saveCategory(hid: string, category: Category): Promise<void>;
+  saveCharge(hid: string, charge: Charge): Promise<void>;
+  deleteCharge(hid: string, chargeId: string): Promise<void>;
+  /** Identifiant d'un nouveau document (généré hors ligne). */
+  newId(): string;
+}

@@ -35,14 +35,14 @@ pnpm emulators      # terminal 1 : émulateurs Auth et Firestore, aucune donnée
 pnpm dev            # terminal 2 : http://localhost:5173
 ```
 
-| Commande          | Rôle                                                   |
-| ----------------- | ------------------------------------------------------ |
-| `pnpm test`       | Tests unitaires (calcul, interface, scripts)           |
-| `pnpm test:rules` | Tests des règles d'accès, sur l'émulateur              |
-| `pnpm test:e2e`   | Tests de bout en bout, formats téléphone et ordinateur |
-| `pnpm lint`       | Analyse du code                                        |
-| `pnpm typecheck`  | Vérification des types                                 |
-| `pnpm format`     | Mise en forme                                          |
+| Commande          | Rôle                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm test`       | Tests unitaires (calcul, interface, scripts)                                                    |
+| `pnpm test:rules` | Tests des règles d'accès, sur l'émulateur                                                       |
+| `pnpm test:e2e`   | Tests de bout en bout sur les émulateurs (lance aussi ceux-ci), formats téléphone et ordinateur |
+| `pnpm lint`       | Analyse du code                                                                                 |
+| `pnpm typecheck`  | Vérification des types                                                                          |
+| `pnpm format`     | Mise en forme                                                                                   |
 
 ## Contribuer
 

@@ -40,7 +40,22 @@ export default tseslint.config(
     plugins: { 'react-hooks': reactHooks, 'react-refresh': reactRefresh },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': ['warn', { allowExportNames: ['useAuth'] }],
+      // Les fichiers de contexte exportent aussi leur hook d'accès.
+      'react-refresh/only-export-components': [
+        'warn',
+        {
+          allowExportNames: [
+            'useAuth',
+            'useHousehold',
+            'useHouseholdState',
+            'useMonth',
+            'currentMonthKey',
+            'useRepository',
+            'useRouter',
+            'chargeNote',
+          ],
+        },
+      ],
     },
   },
 );

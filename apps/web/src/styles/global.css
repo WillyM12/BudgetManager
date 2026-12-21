@@ -1,11 +1,19 @@
 /* Jetons de design (repris de la maquette) */
 :root {
-  --color-bg: #f6f5f2;
+  --color-bg: #f2f3f5;
   --color-surface: #ffffff;
-  --color-ink: #1c1d21;
-  --color-muted: #5f6370;
-  --color-border: #dfe0e4;
+  --color-ink: #1b1f27;
+  --color-muted: #5b6170;
+  --color-border: #d5d8de;
+  --color-subtle: #e4e6ea;
   --color-accent: #0f766e;
+  --color-accent-tint: #e8f3f1;
+  --color-accent-strong: #0f5e57;
+  --color-warning: #b3400f;
+  --color-member-1: #1d4ed8;
+  --color-member-1-tint: #eef3fd;
+  --color-member-2: #9a3412;
+  --color-member-2-tint: #fdf1ea;
   --color-focus: #2563eb;
   --color-danger: #b42318;
 

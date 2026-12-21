@@ -33,7 +33,7 @@ Version 1.0, 21/12/2026. Complète `01-specification.md`.
 | Connexion | Firebase Auth : Google, plus lien par e-mail en secours | Pas de mot de passe à gérer. |
 | Secrets bancaires | Cloudflare Worker | La clé Enable Banking ne doit jamais être dans le client. Offre gratuite, tâches planifiées incluses, sans carte bancaire. |
 | Agrégation bancaire | Enable Banking, mode restreint | Seule offre gratuite DSP2 ouverte aux nouveaux comptes (GoCardless est fermé depuis 2025). |
-| État et données côté client | TanStack Query, plus écouteurs Firestore | Cache et invalidation simples. |
+| État et données côté client | Écouteurs Firestore temps réel et contextes React | Le cache hors ligne de Firestore suffit : pas de bibliothèque de cache en plus. Les écouteurs se réabonnent après un refus passager. |
 | Interface | Composants maison, CSS Modules et jetons de design | Pas de dépendance lourde. Accessibilité maîtrisée. |
 | Gestion des paquets | pnpm, en monorepo (workspaces) | Le module de calcul, l'appli et le worker partagent les types. |
 
@@ -54,7 +54,8 @@ BudgetManager/
 
 ```
 households/{hid}
-  members: [uidA, uidB]              ← base des règles d'accès
+  members: [uidA, uidB]              ← base des règles d'accès ; l'ordre fixe l'affichage
+  profiles: { uid: { firstName } }
   schemaVersion: number
   ├── settings/{versionId}           taux du foyer, emprunt, épargne ; valides à partir d'un mois
   ├── memberSettings/{versionId}     valeur et part employeur des TR, taux individualisé, par membre
@@ -66,10 +67,13 @@ households/{hid}
   ├── bankConnections/{id}           compte joint : IBAN masqué, expiration du consentement (aucun jeton)
   ├── transactions/{bankTxId}        opération, statut de classement, cible
   └── rules/{id}                     motif, sens, cible, compteur
+
+invitations/{code}                   foyer, créateur, prénom affiché, expiration (7 jours)
 ```
 
 Règles d'accès :
 * lecture et écriture réservées à `request.auth.uid in households/{hid}.members` ;
+* un foyer est créé par un seul membre, lui-même. Le conjoint le rejoint avec un lien d'invitation : le code (20 caractères aléatoires) est le secret partagé, lisible à l'unité mais jamais listable. L'adhésion n'est acceptée que pour un foyer d'un seul membre, avec un code valide et non expiré, en n'ajoutant que soi-même ;
 * `transactions` et `bankConnections` sont en lecture seule côté client : seul le worker y écrit, avec un compte de service ;
 * `months/*` ne peut plus être modifié une fois clôturé.
 

@@ -1,0 +1,162 @@
+import { formatMonth } from '@budget/core';
+import type { ReactNode } from 'react';
+import { useHousehold } from './HouseholdContext';
+import styles from './Layout.module.css';
+import { useMonth } from './MonthContext';
+import { Link, useRouter } from './router';
+import ui from './ui.module.css';
+
+const TABS = [
+  { to: '/', label: 'Accueil', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z' },
+  { to: '/charges', label: 'Charges', icon: 'M4 6h16M4 12h16M4 18h10' },
+  {
+    to: '/revenus',
+    label: 'Revenus',
+    icon: 'M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6',
+  },
+  {
+    to: '/reglages',
+    label: 'Réglages',
+    icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  },
+] as const;
+
+function activeTab(path: string): string {
+  const match = TABS.filter((t) => t.to !== '/').find((t) => path.startsWith(t.to));
+  return match?.to ?? '/';
+}
+
+export function Layout({
+  title,
+  kicker,
+  back,
+  withMonth = false,
+  children,
+}: {
+  title: string;
+  kicker?: string;
+  /** Adresse du bouton retour, pour un écran secondaire. */
+  back?: string;
+  withMonth?: boolean;
+  children: ReactNode;
+}) {
+  const { members } = useHousehold();
+  const { path } = useRouter();
+  const current = activeTab(path);
+
+  return (
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <div className={styles.heading}>
+          {back && (
+            <Link to={back} className={ui.iconButton} aria-label="Retour">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </Link>
+          )}
+          <div>
+            {kicker && <span className={styles.kicker}>{kicker}</span>}
+            <h1 className={styles.title}>{title}</h1>
+          </div>
+        </div>
+        <div className={styles.avatars} aria-hidden="true">
+          {members.map((m) => (
+            <span
+              key={m.id}
+              className={styles.avatar}
+              style={{ background: m.tint, color: m.color }}
+            >
+              {m.name.charAt(0).toUpperCase()}
+            </span>
+          ))}
+        </div>
+      </header>
+
+      <main className={styles.main}>
+        {withMonth && <MonthSwitcher />}
+        {children}
+      </main>
+
+      <nav className={styles.nav} aria-label="Navigation principale">
+        {TABS.map((tab) => (
+          <Link
+            key={tab.to}
+            to={tab.to}
+            className={styles.navLink}
+            aria-current={current === tab.to ? 'page' : undefined}
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d={tab.icon} />
+            </svg>
+            <span>{tab.label}</span>
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function MonthSwitcher() {
+  const { month, currentMonth, shift, setMonth } = useMonth();
+  return (
+    <div>
+      <div className={styles.months}>
+        <button
+          type="button"
+          className={ui.iconButton}
+          aria-label="Mois précédent"
+          onClick={() => {
+            shift(-1);
+          }}
+        >
+          ‹
+        </button>
+        <p className={styles.monthName} aria-live="polite">
+          Budget de {formatMonth(month)}
+        </p>
+        <button
+          type="button"
+          className={ui.iconButton}
+          aria-label="Mois suivant"
+          onClick={() => {
+            shift(1);
+          }}
+        >
+          ›
+        </button>
+      </div>
+      {month !== currentMonth && (
+        <button
+          type="button"
+          className={styles.today}
+          onClick={() => {
+            setMonth(currentMonth);
+          }}
+        >
+          Revenir au mois en cours
+        </button>
+      )}
+    </div>
+  );
+}

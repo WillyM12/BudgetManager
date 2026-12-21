@@ -1,0 +1,242 @@
+/**
+ * Accès Firestore (docs/02-architecture.md §4). Les règles d'accès sont dans
+ * firebase/firestore.rules ; les conversions dans converters.ts.
+ */
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+  type Firestore,
+  type Query,
+  type QuerySnapshot,
+} from 'firebase/firestore';
+import {
+  categoryFromDoc,
+  chargeFromDoc,
+  chargeToDoc,
+  docIds,
+  householdFromDoc,
+  householdSettingsFromDoc,
+  incomeFromDoc,
+  memberSettingsFromDoc,
+  readAll,
+  type DocData,
+} from './converters';
+import {
+  EMPTY_DATA,
+  INITIAL_CATEGORIES,
+  SCHEMA_VERSION,
+  type HouseholdData,
+  type Invitation,
+  type Repository,
+} from './model';
+
+/** Durée de validité d'une invitation. */
+const INVITATION_DAYS = 7;
+
+/** Code d'invitation : 20 caractères aléatoires (environ 119 bits). */
+export function newInvitationCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(20));
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+}
+
+/**
+ * Écoute une requête en se réabonnant après une erreur. Firestore arrête
+ * définitivement un écouteur refusé, or un refus peut n'être que passager :
+ * juste après la création du foyer, le serveur ne le connaît pas encore.
+ */
+function resilientSnapshot(
+  target: Query,
+  onNext: (snapshot: QuerySnapshot) => void,
+  label: string,
+): () => void {
+  let stop: (() => void) | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let attempt = 0;
+  const subscribe = () => {
+    stop = onSnapshot(
+      target,
+      { includeMetadataChanges: false },
+      (snapshot) => {
+        attempt = 0;
+        onNext(snapshot);
+      },
+      (error) => {
+        console.warn(`Écoute interrompue (${label}), nouvelle tentative`, error);
+        attempt += 1;
+        timer = setTimeout(subscribe, Math.min(30_000, 500 * 2 ** attempt));
+      },
+    );
+  };
+  subscribe();
+  return () => {
+    clearTimeout(timer);
+    stop?.();
+  };
+}
+
+const warnInvalid = (path: string) => (id: string, error: unknown) => {
+  console.warn(`Document ignoré : ${path}/${id}`, error);
+};
+
+export function firestoreRepository(db: Firestore): Repository {
+  const household = (hid: string) => doc(db, 'households', hid);
+  const sub = (hid: string, name: string) => collection(db, 'households', hid, name);
+
+  return {
+    watchHousehold(uid, onChange) {
+      const mine = query(
+        collection(db, 'households'),
+        where('members', 'array-contains', uid),
+        limit(1),
+      );
+      return resilientSnapshot(
+        mine,
+        (snapshot) => {
+          const first = snapshot.docs[0];
+          // Foyer en cours de création : on attend la confirmation du serveur
+          // avant d'écouter ses données.
+          if (first?.metadata.hasPendingWrites && !first.data().createdAt) return;
+          onChange(first ? householdFromDoc(first.id, first.data()) : null);
+        },
+        'foyer',
+      );
+    },
+
+    watchData(hid, onChange) {
+      // On ne publie qu'une fois chaque collection reçue : les écrans lisent
+      // des données complètes dès leur ouverture.
+      let data: HouseholdData = EMPTY_DATA;
+      const received = new Set<string>();
+      const listen = <K extends keyof HouseholdData>(
+        name: string,
+        key: K,
+        read: (id: string, d: DocData) => HouseholdData[K][number],
+      ) =>
+        resilientSnapshot(
+          sub(hid, name),
+          (snapshot) => {
+            const docs = snapshot.docs.map((d) => ({ id: d.id, data: d.data() }));
+            data = { ...data, [key]: readAll(docs, read, warnInvalid(name)) };
+            received.add(name);
+            if (received.size === 5) onChange(data);
+          },
+          name,
+        );
+
+      const stops = [
+        listen('settings', 'householdSettings', (_, d) => householdSettingsFromDoc(d)),
+        listen('memberSettings', 'memberSettings', (_, d) => memberSettingsFromDoc(d)),
+        listen('categories', 'categories', categoryFromDoc),
+        listen('charges', 'charges', chargeFromDoc),
+        listen('incomes', 'incomes', (_, d) => incomeFromDoc(d)),
+      ];
+      return () => {
+        stops.forEach((stop) => {
+          stop();
+        });
+      };
+    },
+
+    async createHousehold(uid, firstName) {
+      const ref = doc(collection(db, 'households'));
+      const batch = writeBatch(db);
+      batch.set(ref, {
+        members: [uid],
+        profiles: { [uid]: { firstName } },
+        schemaVersion: SCHEMA_VERSION,
+        createdAt: serverTimestamp(),
+      });
+      INITIAL_CATEGORIES.forEach((name, order) => {
+        batch.set(doc(sub(ref.id, 'categories')), { name, order, archived: false });
+      });
+      await batch.commit();
+      return ref.id;
+    },
+
+    updateProfile(hid, uid, profile) {
+      return updateDoc(household(hid), { [`profiles.${uid}`]: profile });
+    },
+
+    async createInvitation(hid, uid, inviterName) {
+      const code = newInvitationCode();
+      const expiresAt = new Date(Date.now() + INVITATION_DAYS * 86_400_000);
+      await setDoc(doc(db, 'invitations', code), {
+        hid,
+        createdBy: uid,
+        inviterName,
+        expiresAt: Timestamp.fromDate(expiresAt),
+      });
+      return { code, hid, createdBy: uid, inviterName, expiresAt };
+    },
+
+    async getInvitation(code) {
+      const snapshot = await getDoc(doc(db, 'invitations', code));
+      const data = snapshot.data();
+      if (!data) return null;
+      const expiresAt = (data.expiresAt as Timestamp).toDate();
+      return {
+        code,
+        hid: String(data.hid),
+        createdBy: String(data.createdBy),
+        inviterName: String(data.inviterName ?? ''),
+        expiresAt,
+      };
+    },
+
+    async joinHousehold(invitation: Invitation, uid, firstName) {
+      const batch = writeBatch(db);
+      const ref = household(invitation.hid);
+      // Le foyer n'est pas lisible avant l'adhésion : la liste vient de l'invitation.
+      batch.update(ref, {
+        members: [invitation.createdBy, uid],
+        [`profiles.${uid}`]: { firstName },
+        invitation: invitation.code,
+      });
+      batch.delete(doc(db, 'invitations', invitation.code));
+      await batch.commit();
+    },
+
+    saveHouseholdSettings(hid, settings) {
+      return setDoc(doc(sub(hid, 'settings'), settings.from), { ...settings });
+    },
+
+    saveMemberSettings(hid, settings) {
+      return setDoc(doc(sub(hid, 'memberSettings'), docIds.memberSettings(settings)), {
+        ...settings,
+      });
+    },
+
+    saveIncome(hid, income) {
+      return setDoc(doc(sub(hid, 'incomes'), docIds.income(income)), { ...income });
+    },
+
+    saveCategory(hid, category) {
+      const { id, ...data } = category;
+      return setDoc(doc(sub(hid, 'categories'), id), data);
+    },
+
+    saveCharge(hid, charge) {
+      return setDoc(doc(sub(hid, 'charges'), charge.id), chargeToDoc(charge));
+    },
+
+    deleteCharge(hid, chargeId) {
+      return deleteDoc(doc(sub(hid, 'charges'), chargeId));
+    },
+
+    newId() {
+      return doc(collection(db, 'ids')).id;
+    },
+  };
+}

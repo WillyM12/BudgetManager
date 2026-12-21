@@ -1,0 +1,204 @@
+# BudgetManager : architecture, livraison et exploitation
+
+Version 1.0, 21/12/2026. Complète `01-specification.md`.
+
+## 1. Vue d'ensemble
+
+```
+ Téléphones (Android, iOS) et ordinateurs
+ └── Application web installable (PWA) : React + TypeScript
+        │  temps réel, cache hors ligne
+        ▼
+ Firebase (offre gratuite Spark)
+ ├── Authentication : comptes des deux membres du foyer
+ ├── Firestore : données du foyer
+ └── Hosting : distribution de l'application
+
+ Cloudflare Workers (offre gratuite)
+ └── bank-sync : déclenché 4 fois par jour, plus « Actualiser » depuis l'appli
+        │  DSP2, clé privée stockée en secret
+        ▼
+     Enable Banking (mode restreint, gratuit) ──► banque, compte joint
+```
+
+**Principe directeur : toute la logique métier vit dans un module pur et testé** (`packages/core`), sans dépendance à Firebase ni à React. L'interface et la synchronisation ne font qu'appeler ce module.
+
+## 2. Choix techniques
+
+| Besoin | Choix | Pourquoi |
+|---|---|---|
+| Une seule base de code pour téléphone et ordinateur | PWA, avec React 19, TypeScript et Vite | Gratuit sur iOS, contrairement à l'App Store (99 $/an). Mise à jour instantanée, sans validation de store. |
+| Hors ligne et mises à jour | `vite-plugin-pwa` (Workbox), en mode `prompt` | La mise à jour est proposée, jamais imposée pendant une saisie. |
+| Base partagée en temps réel | Firestore | Synchronisation et cache hors ligne natifs, offre gratuite sans mise en veille. |
+| Connexion | Firebase Auth : Google, plus lien par e-mail en secours | Pas de mot de passe à gérer. |
+| Secrets bancaires | Cloudflare Worker | La clé Enable Banking ne doit jamais être dans le client. Offre gratuite, tâches planifiées incluses, sans carte bancaire. |
+| Agrégation bancaire | Enable Banking, mode restreint | Seule offre gratuite DSP2 ouverte aux nouveaux comptes (GoCardless est fermé depuis 2025). |
+| État et données côté client | TanStack Query, plus écouteurs Firestore | Cache et invalidation simples. |
+| Interface | Composants maison, CSS Modules et jetons de design | Pas de dépendance lourde. Accessibilité maîtrisée. |
+| Gestion des paquets | pnpm, en monorepo (workspaces) | Le module de calcul, l'appli et le worker partagent les types. |
+
+## 3. Organisation du dépôt
+
+```
+BudgetManager/
+├── apps/web/              Application PWA (React)
+├── packages/core/         Règles de calcul, modèle, migrations (TypeScript pur)
+├── workers/bank-sync/     Cloudflare Worker de synchronisation bancaire
+├── firebase/              firestore.rules, firestore.indexes.json, firebase.json
+├── scripts/               Migrations, sauvegarde et restauration, import de l'Excel
+├── docs/                  Analyse, spécification, architecture, décisions (ADR)
+└── .github/workflows/     Intégration et livraison continues
+```
+
+## 4. Données (Firestore)
+
+```
+households/{hid}
+  members: [uidA, uidB]              ← base des règles d'accès
+  schemaVersion: number
+  ├── settings/{versionId}           taux du foyer, emprunt, épargne ; valides à partir d'un mois
+  ├── memberSettings/{versionId}     valeur et part employeur des TR, taux individualisé, par membre
+  ├── categories/{id}
+  ├── charges/{id}                   versions[{ from, to, amount }], payeur, rattachement, motif bancaire
+  ├── incomes/{YYYY-MM}_{memberId}   salaire versé, imposable, TR reçus, solde de carte TR
+  ├── months/{YYYY-MM}               clôture : calcul figé, solde du compte joint, report des TR
+  ├── housePayments/{id}             apport, mensualité ou travaux ; montant par membre ; source
+  ├── bankConnections/{id}           compte joint : IBAN masqué, expiration du consentement (aucun jeton)
+  ├── transactions/{bankTxId}        opération, statut de classement, cible
+  └── rules/{id}                     motif, sens, cible, compteur
+```
+
+Règles d'accès :
+* lecture et écriture réservées à `request.auth.uid in households/{hid}.members` ;
+* `transactions` et `bankConnections` sont en lecture seule côté client : seul le worker y écrit, avec un compte de service ;
+* `months/*` ne peut plus être modifié une fois clôturé.
+
+Les règles sont testées automatiquement avec l'émulateur.
+
+## 5. Synchronisation bancaire
+
+1. **Autorisation initiale.** Depuis l'appli, on appelle le worker (`/connect`), qui ouvre la page de la banque. Le retour arrive sur `/callback`, puis la session est enregistrée côté worker.
+2. **Synchronisation planifiée.** Une tâche cron tourne 4 fois par jour (7 h, 12 h, 17 h et 21 h). Elle lit les nouvelles opérations, les écrit dans Firestore, puis applique les règles de classement du module `core`.
+3. **« Actualiser ».** Un appel authentifié avec le jeton Firebase de l'utilisateur, que le worker vérifie. Il est limité par la banque.
+4. **Expiration.** Le consentement dure environ 180 jours. Le worker enregistre la date d'expiration, et l'appli prévient 15 jours avant.
+5. **Secrets du worker** : clé privée Enable Banking, compte de service Firebase. Rien de tout cela n'est dans le dépôt.
+
+**Prérequis avant le lot 0.4** : créer le compte Enable Banking et vérifier que la banque du compte joint y est active.
+
+## 6. Environnements
+
+| | Prévisualisation | Recette | Production |
+|---|---|---|---|
+| Projet Firebase | `budgetmanager-dev` | `budgetmanager-dev` | `budgetmanager-prod` |
+| Données | Fictives | Fictives (jeu de démonstration) | **Réelles** |
+| Hébergement | Canal temporaire, une adresse par pull request (7 jours) | Site principal du projet de dev | Site de production |
+| Worker | Aucun (opérations simulées) | `bank-sync-dev` (banque bac à sable) | `bank-sync` |
+| Déclencheur | Ouverture ou mise à jour d'une pull request | Fusion sur `main` | **Publication d'une version** (décision manuelle) |
+
+## 7. Intégration continue (chaque pull request)
+
+Workflow `ci.yml` :
+1. `pnpm install`, en cache.
+2. Analyse du code (ESLint), formatage (Prettier) et vérification des types (`tsc --noEmit`).
+3. **Tests unitaires** avec Vitest :
+   * `packages/core` doit atteindre 100 % de couverture de branches ;
+   * cas de référence de décembre 2026 au centime près ;
+   * cas limites de la spec, section 4.4.
+4. **Tests des règles Firestore** sur l'émulateur (Java 25 requis).
+5. **Tests de bout en bout** (Playwright) sur les émulateurs : connexion, saisie des revenus, ajout d'une charge, calcul des virements, classement d'une opération, paiement maison. Exécutés en format téléphone et en format ordinateur.
+6. Construction de l'appli et du worker.
+7. Déploiement de la prévisualisation, puis publication de son adresse dans la pull request.
+
+Tant qu'un environnement n'est pas configuré (`docs/03-mise-en-place.md`), la prévisualisation et la recette sont ignorées avec un message. La production, elle, échoue : une publication ne doit jamais passer inaperçue.
+
+`main` est protégée : pull request obligatoire et contrôles au vert. En plus, `livraison.yml` rejoue toute la CI sur `main` avant tout déploiement.
+
+Le dépôt est **public**, ce qui donne gratuitement la protection de branche, les environnements et des minutes de CI illimitées. En contrepartie :
+* aucune donnée personnelle n'y est versionnée : noms et montants fictifs dans la doc et les tests ; les documents du foyer sont dans un dépôt privé séparé ;
+* les pull requests venant de forks n'ont jamais accès aux secrets, et leur CI demande une approbation.
+
+## 8. Livraison
+
+### 8.1 Versions
+
+* Les messages de commit suivent la convention **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`…).
+* **release-please** maintient une pull request « chore(main): release x.y.z ». Elle contient le numéro de version (SemVer) et le `CHANGELOG.md`, générés à partir des commits.
+* **Publier = fusionner cette pull request.** Cela crée l'étiquette `vX.Y.Z` et la release GitHub. Le même workflow, `livraison.yml`, déploie alors la production, après une CI au vert.
+
+### 8.2 Déploiement (`deploy.yml`, appelé par `livraison.yml`)
+
+Pour la production :
+
+1. Sauvegarde chiffrée de la base de production (8.4).
+2. Migrations de données (8.3), exécutées par un script idempotent.
+3. Déploiement des règles et des index Firestore.
+4. Déploiement du worker `bank-sync`.
+5. Déploiement de l'appli sur Firebase Hosting.
+6. Test de fumée : la page répond, la version affichée est la bonne.
+
+L'environnement GitHub `production` contient les secrets de production. Il n'est accessible que depuis `main`.
+
+### 8.3 Migrations
+
+* Chaque foyer porte un `schemaVersion`. Les migrations sont numérotées dans `packages/core/migrations`, testées unitairement, puis exécutées en recette avant la production.
+* **Elles se font en deux temps** : la version N ajoute (nouveau champ, double écriture), et la version N+1 retire l'ancien champ. Une version précédente reste ainsi compatible avec les données migrées, ce qui garantit le retour arrière.
+
+### 8.4 Sauvegardes
+
+* `backup.yml`, chaque semaine et avant chaque déploiement en production :
+  1. export de toutes les collections du foyer en JSON ;
+  2. chiffrement avec `age` à la volée (le fichier en clair n'est jamais écrit) : la clé publique est une variable GitHub, la clé privée est conservée hors ligne par l'administrateur ;
+  3. stockage comme artefact GitHub, conservé 90 jours.
+* Le script `scripts/restore.ts` restaure une sauvegarde (testé en recette).
+* L'appli offre aussi un export JSON et Excel, à la demande.
+
+### 8.5 Mise à jour sur les appareils
+
+* Le service worker détecte la nouvelle version. L'appli affiche alors « Nouvelle version disponible : mettre à jour ». Le rechargement ne se fait que sur action de l'utilisateur, et jamais pendant une saisie non enregistrée.
+* Après la mise à jour, un écran « Quoi de neuf » résume les changements en langage courant, à partir du changelog.
+* Le numéro de version est visible dans les réglages.
+
+### 8.6 Retour arrière
+
+* Appli : « rollback » de Firebase Hosting vers la release précédente, en un clic, en moins d'une minute.
+* Worker : `wrangler rollback`.
+* Données : compatibles grâce aux migrations en deux temps. En dernier recours, restauration de la sauvegarde prise avant le déploiement.
+
+## 9. Entretien
+
+* **Dependabot** (intégré à GitHub, sans installation) propose des pull requests de mise à jour, toutes soumises à la CI :
+  * paquets npm chaque lundi : mineures et correctifs regroupés, une pull request par version majeure ;
+  * GitHub Actions chaque mois, regroupées ;
+  * failles de sécurité : alerte et correction immédiates, une fois les *Dependabot alerts* et *security updates* activées (`03-mise-en-place.md` §1).
+* **GitHub Issues** suit les anomalies et les évolutions, avec un jalon par lot (0.1 à 1.0).
+* Les décisions d'architecture sont notées dans `docs/adr/` (une fiche par décision).
+
+## 10. Coûts et limites
+
+| Service | Offre | Limite pertinente | Usage estimé |
+|---|---|---|---|
+| GitHub | Gratuit, dépôt public | Minutes d'Actions illimitées | — |
+| Firebase Spark | Gratuit, sans carte | 50 000 lectures et 20 000 écritures par jour, 1 Go | Moins de 1 % |
+| Cloudflare Workers | Gratuit | 100 000 requêtes par jour, tâches planifiées incluses | Quelques dizaines |
+| Enable Banking | Restreint, gratuit | Vos propres comptes uniquement | 1 compte |
+
+Ce que l'offre Spark n'inclut pas : les Cloud Functions et l'export géré de Firestore. C'est la raison du worker Cloudflare et de la sauvegarde par script.
+
+## 11. Risques
+
+| Risque | Parade |
+|---|---|
+| Enable Banking change ses conditions ou ne gère plus notre banque | La synchronisation est isolée dans le worker ; on peut changer de fournisseur, ou importer un fichier en secours. |
+| Changement de l'offre gratuite Firebase | Export complet disponible ; le module `core` est indépendant de la base. |
+| Erreur de calcul | Module pur, couverture totale, cas de référence chiffrés, calcul figé à la clôture du mois. |
+| Fuite de données | Règles d'accès testées, aucun secret dans le client, consentement bancaire en lecture seule. |
+
+## 12. Lots de livraison
+
+| Version | Contenu |
+|---|---|
+| 0.1 Socle | Monorepo, CI, prévisualisation, recette et production, connexion, appli vide installable, release-please, sauvegarde |
+| 0.2 Budget | `core` (calcul complet et tests), charges datées, catégories, revenus et TR, virements, détail du calcul, import de l'Excel |
+| 0.3 Maison | Paiements maison, mensualités automatiques, reconnaissance de dette |
+| 0.4 Suivi bancaire | Worker, connexion à la banque, classement par règles, « À classer », bilan, clôture mensuelle |
+| 1.0 | Finitions de la version ordinateur, export, « Quoi de neuf », accessibilité, abandon de l'Excel |

@@ -8,9 +8,11 @@ import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import type { HouseholdStore } from '@budget/core';
 
 export function openFirestore(): { db: Firestore; projectId: string } {
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  if (!projectId) throw new Error("Variable d'environnement manquante : FIREBASE_PROJECT_ID");
   const emulator = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
+  // Sous `firebase emulators:exec`, le projet de démonstration est fourni.
+  const projectId =
+    process.env.FIREBASE_PROJECT_ID ?? (emulator ? process.env.GCLOUD_PROJECT : undefined);
+  if (!projectId) throw new Error("Variable d'environnement manquante : FIREBASE_PROJECT_ID");
   initializeApp(emulator ? { projectId } : { credential: applicationDefault(), projectId });
   return { db: getFirestore(), projectId };
 }

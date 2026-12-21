@@ -3,7 +3,7 @@
  *
  *   age --decrypt -i cle-privee.txt sauvegarde.json.age > sauvegarde.json
  *   FIREBASE_PROJECT_ID=… GOOGLE_APPLICATION_CREDENTIALS=… \
- *   pnpm --filter @budget/scripts restore -- --file sauvegarde.json --confirm <projet>
+ *   pnpm --filter @budget/scripts restore --file sauvegarde.json --confirm <projet>
  *
  * Les documents sont réécrits à l'identique ; ceux créés depuis la sauvegarde
  * ne sont pas supprimés. `--confirm` doit reprendre le nom du projet cible.
@@ -13,6 +13,7 @@ import { parseArgs } from 'node:util';
 import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { countDocuments, decode, type Dump, type DumpedDocument } from './serialize.ts';
+import { cliArgs } from './cli.ts';
 
 async function restoreCollection(db: Firestore, path: string, docs: DumpedDocument[]) {
   const writer = db.bulkWriter();
@@ -30,6 +31,7 @@ async function restoreCollection(db: Firestore, path: string, docs: DumpedDocume
 
 async function main() {
   const { values } = parseArgs({
+    args: cliArgs(),
     options: { file: { type: 'string' }, confirm: { type: 'string' } },
   });
   const projectId = process.env.FIREBASE_PROJECT_ID;

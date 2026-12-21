@@ -3,7 +3,7 @@
  * depuis un fichier de reprise tenu hors du dépôt (format : reprise.exemple.json).
  *
  *   FIREBASE_PROJECT_ID=… GOOGLE_APPLICATION_CREDENTIALS=…
- *   pnpm --filter @budget/scripts reprise -- --fichier chemin/reprise.json
+ *   pnpm --filter @budget/scripts reprise --fichier chemin/reprise.json
  *
  * Par défaut, simule : affiche le récapitulatif sans rien écrire. Pour écrire,
  * ajouter `--apply --confirm <projet>`. Le foyer doit déjà compter ses deux
@@ -16,9 +16,11 @@ import { parseArgs } from 'node:util';
 import { categoryFromDoc, type DocData } from '@budget/core';
 import { openFirestore } from './admin.ts';
 import { parseReprise, planReprise, type TargetHousehold } from './reprise-plan.ts';
+import { cliArgs } from './cli.ts';
 
 async function main() {
   const { values } = parseArgs({
+    args: cliArgs(),
     options: {
       fichier: { type: 'string' },
       foyer: { type: 'string' },

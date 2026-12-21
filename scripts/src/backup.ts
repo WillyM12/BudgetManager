@@ -2,7 +2,7 @@
  * Sauvegarde chiffrée de toute la base Firestore (docs/02-architecture.md §8.4).
  *
  *   FIREBASE_PROJECT_ID=… GOOGLE_APPLICATION_CREDENTIALS=… BACKUP_AGE_RECIPIENT=age1…
- *   pnpm --filter @budget/scripts backup -- --out ./sauvegardes
+ *   pnpm --filter @budget/scripts backup --out ./sauvegardes
  *
  * Le fichier en clair n'est jamais écrit sur disque : le JSON est transmis
  * directement à `age`, qui chiffre avec la clé publique.
@@ -18,6 +18,7 @@ import {
   type DocumentReference,
 } from 'firebase-admin/firestore';
 import { countDocuments, encode, type Dump, type DumpedDocument } from './serialize.ts';
+import { cliArgs } from './cli.ts';
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -56,7 +57,10 @@ function encrypt(json: string, recipient: string, output: string): Promise<void>
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { out: { type: 'string', default: 'sauvegardes' } } });
+  const { values } = parseArgs({
+    args: cliArgs(),
+    options: { out: { type: 'string', default: 'sauvegardes' } },
+  });
   const projectId = requireEnv('FIREBASE_PROJECT_ID');
   const recipient = requireEnv('BACKUP_AGE_RECIPIENT');
 

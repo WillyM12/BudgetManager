@@ -10,9 +10,13 @@
 import { parseArgs } from 'node:util';
 import { migrateHousehold, pendingMigrations, SCHEMA_VERSION, schemaVersionOf } from '@budget/core';
 import { householdStore, openFirestore } from './admin.ts';
+import { cliArgs } from './cli.ts';
 
 async function main() {
-  const { values } = parseArgs({ options: { 'dry-run': { type: 'boolean', default: false } } });
+  const { values } = parseArgs({
+    args: cliArgs(),
+    options: { 'dry-run': { type: 'boolean', default: false } },
+  });
   const dryRun = values['dry-run'];
   const { db, projectId } = openFirestore();
   console.log(`Migrations vers la version ${String(SCHEMA_VERSION)} sur ${projectId}`);

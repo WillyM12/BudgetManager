@@ -68,7 +68,7 @@ jobs:
         run: sudo apt-get install -y age
       - name: Sauvegarde avant déploiement
         if: steps.config.outputs.ok == 'true' && inputs.environment == 'production'
-        run: pnpm --filter @budget/scripts backup -- --out "$RUNNER_TEMP/backup"
+        run: pnpm --filter @budget/scripts backup --out "$RUNNER_TEMP/backup"
         env:
           BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
       - uses: actions/upload-artifact@v7

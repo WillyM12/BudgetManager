@@ -1,4 +1,11 @@
-import { formatEuro, roundCents } from './money';
+import {
+  formatEuro,
+  formatPercent,
+  parseAmount,
+  parsePercent,
+  roundCents,
+  toInputValue,
+} from './money';
 
 // Intl utilise des espaces insécables : on les normalise pour la lisibilité des tests.
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
@@ -32,5 +39,42 @@ describe('formatEuro', () => {
 
   it('gère les montants négatifs', () => {
     expect(plain(formatEuro(-40))).toBe('-40,00 €');
+  });
+});
+
+describe('parseAmount', () => {
+  it.each([
+    ['2 500,50', 2500.5],
+    ['2500.5', 2500.5],
+    ['1\u00a0500 €', 1500],
+    ['  42 ', 42],
+    ['-12,3', -12.3],
+    ['0', 0],
+  ])('lit « %s »', (input, expected) => {
+    expect(parseAmount(input)).toBe(expected);
+  });
+
+  it.each(['', 'abc', '12,3,4', '1e3', ','])('refuse « %s »', (input) => {
+    expect(parseAmount(input)).toBeNull();
+  });
+});
+
+describe('pourcentages', () => {
+  it('lit un taux saisi en pourcentage', () => {
+    expect(parsePercent('4,8')).toBe(0.048);
+    expect(parsePercent('6 %')).toBe(0.06);
+    expect(parsePercent('taux')).toBeNull();
+  });
+
+  it('affiche un taux', () => {
+    expect(plain(formatPercent(0.048))).toBe('4,8 %');
+    expect(plain(formatPercent(0.6617))).toBe('66,17 %');
+  });
+});
+
+describe('toInputValue', () => {
+  it('prépare un montant pour un champ de saisie', () => {
+    expect(toInputValue(2500.5)).toBe('2500,5');
+    expect(toInputValue(1980)).toBe('1980');
   });
 });

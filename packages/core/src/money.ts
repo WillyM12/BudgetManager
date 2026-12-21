@@ -33,3 +33,31 @@ export function formatEuro(amount: number, options: { rounded?: boolean } = {}):
     ? euroRoundFormatter.format(Math.round(amount))
     : euroFormatter.format(roundCents(amount));
 }
+
+/**
+ * Lit un montant saisi au format français : « 2 345,67 », « 2345.67 », « 1 500 € ».
+ * Renvoie `null` si la saisie n'est pas un nombre.
+ */
+export function parseAmount(input: string): number | null {
+  const cleaned = input.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.');
+  if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return null;
+  return Number(cleaned);
+}
+
+/** Lit un pourcentage saisi (« 4,8 » ou « 4,8 % ») et le renvoie en fraction (0,048). */
+export function parsePercent(input: string): number | null {
+  const value = parseAmount(input.replace('%', ''));
+  return value === null ? null : Number((value / 100).toFixed(10));
+}
+
+const percentFormatter = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+
+/** « 4,8 % » pour 0,048. */
+export function formatPercent(fraction: number): string {
+  return `${percentFormatter.format(Number((fraction * 100).toFixed(10)))} %`;
+}
+
+/** Valeur d'un champ de saisie : « 2345,67 », sans séparateur de milliers. */
+export function toInputValue(amount: number): string {
+  return String(roundCents(amount)).replace('.', ',');
+}

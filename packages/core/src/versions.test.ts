@@ -6,6 +6,7 @@ import {
   chargeVersionAt,
   endCharge,
   valueAt,
+  withBankPattern,
 } from './versions';
 
 const charge = (overrides: Partial<Charge> = {}): Charge => ({
@@ -186,5 +187,17 @@ describe('endCharge', () => {
       { from: '2026-01', to: '2026-11', amount: 30 },
       { from: '2026-12', to: '2027-02', amount: 35 },
     ]);
+  });
+});
+
+describe('withBankPattern', () => {
+  it('fixe le motif sans espaces superflus', () => {
+    expect(withBankPattern(charge(), '  PRLV BOX ').bankPattern).toBe('PRLV BOX');
+  });
+
+  it('retire le motif quand il est vide', () => {
+    expect(withBankPattern(charge({ bankPattern: 'PRLV BOX' }), ' ')).not.toHaveProperty(
+      'bankPattern',
+    );
   });
 });

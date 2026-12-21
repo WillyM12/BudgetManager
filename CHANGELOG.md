@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/WillyM12/BudgetManager/compare/v0.2.0...v0.2.1) (2026-12-21)
+
+
+### Corrections
+
+* **scripts:** arguments transmis par pnpm, qui bloquaient la sauvegarde ([529b67e](https://github.com/WillyM12/BudgetManager/commit/529b67e4d1e07b83b2971e3bdbc2a8e2eec7aeb8))
+* **scripts:** arguments transmis par pnpm, qui bloquaient la sauvegarde ([1a18f39](https://github.com/WillyM12/BudgetManager/commit/1a18f39621d3705324aa315b666674c9cda00759))
+
 ## 0.2.0 (2026-12-21)
 
 Première version publiée : le budget du couple, de la création du foyer jusqu'aux virements du mois.

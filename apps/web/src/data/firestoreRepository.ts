@@ -7,7 +7,6 @@ import {
   deleteDoc,
   doc,
   getDoc,
-  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -37,7 +36,7 @@ import {
   SCHEMA_VERSION,
   type DocData,
 } from '@budget/core';
-import { householdFromDoc } from './converters';
+import { householdFromDoc, pickHousehold } from './converters';
 import {
   EMPTY_DATA,
   INITIAL_CATEGORIES,
@@ -101,19 +100,20 @@ export function firestoreRepository(db: Firestore): Repository {
 
   return {
     watchHousehold(uid, onChange) {
-      const mine = query(
-        collection(db, 'households'),
-        where('members', 'array-contains', uid),
-        limit(1),
-      );
+      const mine = query(collection(db, 'households'), where('members', 'array-contains', uid));
       return resilientSnapshot(
         mine,
         (snapshot) => {
-          const first = snapshot.docs[0];
+          // Une réponse vide du cache local (appareil neuf, hors ligne) ne prouve pas
+          // l'absence de foyer : on attend le serveur, sans quoi l'appli proposerait
+          // d'en créer un second.
+          if (snapshot.empty && snapshot.metadata.fromCache) return;
+          const chosen = pickHousehold(snapshot.docs.map((d) => ({ id: d.id, data: d.data() })));
+          const pending = snapshot.docs.find((d) => d.id === chosen?.id)?.metadata.hasPendingWrites;
           // Foyer en cours de création : on attend la confirmation du serveur
           // avant d'écouter ses données.
-          if (first?.metadata.hasPendingWrites && !first.data().createdAt) return;
-          onChange(first ? householdFromDoc(first.id, first.data()) : null);
+          if (chosen && pending && !chosen.data.createdAt) return;
+          onChange(chosen ? householdFromDoc(chosen.id, chosen.data) : null);
         },
         'foyer',
       );

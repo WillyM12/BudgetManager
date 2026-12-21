@@ -1,4 +1,4 @@
-import { householdFromDoc } from './converters';
+import { householdFromDoc, pickHousehold } from './converters';
 
 describe('foyer', () => {
   it('lit les membres et leurs profils', () => {
@@ -13,5 +13,25 @@ describe('foyer', () => {
       profiles: { a: { firstName: 'Camille' }, b: { firstName: '' } },
     });
     expect(householdFromDoc('f', {})).toEqual({ id: 'f', members: [], profiles: {} });
+  });
+});
+
+describe('pickHousehold', () => {
+  const at = (ms: number) => ({ toMillis: () => ms });
+  const seul = { id: 'seul', data: { members: ['b'], createdAt: at(1) } };
+  const deux = { id: 'deux', data: { members: ['a', 'b'], createdAt: at(2) } };
+  const ancien = { id: 'ancien', data: { members: ['a', 'b'], createdAt: at(0) } };
+
+  it('préfère le foyer à deux, puis le plus ancien', () => {
+    expect(pickHousehold([seul, deux])?.id).toBe('deux');
+    expect(pickHousehold([deux, ancien, seul])?.id).toBe('ancien');
+  });
+
+  it('accepte un foyer sans date (en cours de création) ou sans membres', () => {
+    expect(pickHousehold([{ id: 'neuf', data: { members: ['a'], createdAt: null } }])?.id).toBe(
+      'neuf',
+    );
+    expect(pickHousehold([{ id: 'x', data: {} }, seul])?.id).toBe('seul');
+    expect(pickHousehold([])).toBeUndefined();
   });
 });

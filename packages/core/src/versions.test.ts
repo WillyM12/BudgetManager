@@ -1,4 +1,4 @@
-import type { Charge, Dated } from './model';
+import type { Charge, Dated } from './model.ts';
 import {
   changeChargeAmount,
   chargeAmountAt,
@@ -7,7 +7,7 @@ import {
   endCharge,
   valueAt,
   withBankPattern,
-} from './versions';
+} from './versions.ts';
 
 const charge = (overrides: Partial<Charge> = {}): Charge => ({
   id: 'internet',

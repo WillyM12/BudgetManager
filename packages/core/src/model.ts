@@ -1,7 +1,7 @@
 /**
  * Modèle métier (docs/01-specification.md §6), indépendant de la base.
  */
-import type { MonthKey } from './month';
+import type { MonthKey } from './month.ts';
 
 /** Valeur valable à partir d'un mois, jusqu'à la version suivante. */
 export type Dated<T> = T & { readonly from: MonthKey };

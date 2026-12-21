@@ -11,9 +11,6 @@ import type {
   MemberSettings,
 } from '@budget/core';
 
-/** Version du schéma des données, pour les migrations (docs/02-architecture.md §8.3). */
-export const SCHEMA_VERSION = 1;
-
 export interface MemberProfile {
   readonly firstName: string;
 }

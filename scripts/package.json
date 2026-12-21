@@ -7,9 +7,11 @@
     "backup": "node src/backup.ts",
     "restore": "node src/restore.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "migrate": "node src/migrate.ts"
   },
   "dependencies": {
+    "@budget/core": "workspace:*",
     "firebase-admin": "^14.7.0"
   },
   "devDependencies": {

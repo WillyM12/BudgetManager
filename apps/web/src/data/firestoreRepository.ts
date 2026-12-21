@@ -1,6 +1,6 @@
 /**
  * Accès Firestore (docs/02-architecture.md §4). Les règles d'accès sont dans
- * firebase/firestore.rules ; les conversions dans converters.ts.
+ * firebase/firestore.rules ; le format des documents dans @budget/core (documents.ts).
  */
 import {
   collection,
@@ -22,20 +22,25 @@ import {
 } from 'firebase/firestore';
 import {
   categoryFromDoc,
+  categoryToDoc,
   chargeFromDoc,
   chargeToDoc,
+  COLLECTIONS,
   docIds,
-  householdFromDoc,
   householdSettingsFromDoc,
+  householdSettingsToDoc,
   incomeFromDoc,
+  incomeToDoc,
   memberSettingsFromDoc,
+  memberSettingsToDoc,
   readAll,
+  SCHEMA_VERSION,
   type DocData,
-} from './converters';
+} from '@budget/core';
+import { householdFromDoc } from './converters';
 import {
   EMPTY_DATA,
   INITIAL_CATEGORIES,
-  SCHEMA_VERSION,
   type HouseholdData,
   type Invitation,
   type Repository,
@@ -120,11 +125,11 @@ export function firestoreRepository(db: Firestore): Repository {
       let data: HouseholdData = EMPTY_DATA;
       const received = new Set<string>();
       const listen = <K extends keyof HouseholdData>(
-        name: string,
         key: K,
         read: (id: string, d: DocData) => HouseholdData[K][number],
-      ) =>
-        resilientSnapshot(
+      ) => {
+        const name = COLLECTIONS[key];
+        return resilientSnapshot(
           sub(hid, name),
           (snapshot) => {
             const docs = snapshot.docs.map((d) => ({ id: d.id, data: d.data() }));
@@ -134,13 +139,14 @@ export function firestoreRepository(db: Firestore): Repository {
           },
           name,
         );
+      };
 
       const stops = [
-        listen('settings', 'householdSettings', (_, d) => householdSettingsFromDoc(d)),
-        listen('memberSettings', 'memberSettings', (_, d) => memberSettingsFromDoc(d)),
-        listen('categories', 'categories', categoryFromDoc),
-        listen('charges', 'charges', chargeFromDoc),
-        listen('incomes', 'incomes', (_, d) => incomeFromDoc(d)),
+        listen('householdSettings', (_, d) => householdSettingsFromDoc(d)),
+        listen('memberSettings', (_, d) => memberSettingsFromDoc(d)),
+        listen('categories', categoryFromDoc),
+        listen('charges', chargeFromDoc),
+        listen('incomes', (_, d) => incomeFromDoc(d)),
       ];
       return () => {
         stops.forEach((stop) => {
@@ -159,7 +165,7 @@ export function firestoreRepository(db: Firestore): Repository {
         createdAt: serverTimestamp(),
       });
       INITIAL_CATEGORIES.forEach((name, order) => {
-        batch.set(doc(sub(ref.id, 'categories')), { name, order, archived: false });
+        batch.set(doc(sub(ref.id, COLLECTIONS.categories)), { name, order, archived: false });
       });
       await batch.commit();
       return ref.id;
@@ -209,30 +215,33 @@ export function firestoreRepository(db: Firestore): Repository {
     },
 
     saveHouseholdSettings(hid, settings) {
-      return setDoc(doc(sub(hid, 'settings'), settings.from), { ...settings });
+      return setDoc(
+        doc(sub(hid, COLLECTIONS.householdSettings), docIds.householdSettings(settings)),
+        householdSettingsToDoc(settings),
+      );
     },
 
     saveMemberSettings(hid, settings) {
-      return setDoc(doc(sub(hid, 'memberSettings'), docIds.memberSettings(settings)), {
-        ...settings,
-      });
+      return setDoc(
+        doc(sub(hid, COLLECTIONS.memberSettings), docIds.memberSettings(settings)),
+        memberSettingsToDoc(settings),
+      );
     },
 
     saveIncome(hid, income) {
-      return setDoc(doc(sub(hid, 'incomes'), docIds.income(income)), { ...income });
+      return setDoc(doc(sub(hid, COLLECTIONS.incomes), docIds.income(income)), incomeToDoc(income));
     },
 
     saveCategory(hid, category) {
-      const { id, ...data } = category;
-      return setDoc(doc(sub(hid, 'categories'), id), data);
+      return setDoc(doc(sub(hid, COLLECTIONS.categories), category.id), categoryToDoc(category));
     },
 
     saveCharge(hid, charge) {
-      return setDoc(doc(sub(hid, 'charges'), charge.id), chargeToDoc(charge));
+      return setDoc(doc(sub(hid, COLLECTIONS.charges), charge.id), chargeToDoc(charge));
     },
 
     deleteCharge(hid, chargeId) {
-      return deleteDoc(doc(sub(hid, 'charges'), chargeId));
+      return deleteDoc(doc(sub(hid, COLLECTIONS.charges), chargeId));
     },
 
     newId() {

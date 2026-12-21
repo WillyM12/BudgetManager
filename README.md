@@ -8,11 +8,11 @@ Application de budget de couple : téléphone (Android, iOS) et ordinateur.
 
 ## Documentation
 
-| Document                                             | Contenu                                                                  |
-| ---------------------------------------------------- | ------------------------------------------------------------------------ |
-| [docs/01-specification.md](docs/01-specification.md) | Spécification fonctionnelle : règles de calcul, fonctionnalités, données |
-| [docs/02-architecture.md](docs/02-architecture.md)   | Architecture, environnements, CI/CD, livraison, sauvegardes              |
-| [docs/03-mise-en-place.md](docs/03-mise-en-place.md) | Configuration initiale de GitHub, Firebase et des sauvegardes            |
+| Document                                             | Contenu                                                                                  |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [docs/01-specification.md](docs/01-specification.md) | Spécification fonctionnelle : règles de calcul, fonctionnalités, données                 |
+| [docs/02-architecture.md](docs/02-architecture.md)   | Architecture, environnements, CI/CD, livraison, sauvegardes                              |
+| [docs/03-mise-en-place.md](docs/03-mise-en-place.md) | Configuration initiale de GitHub, Firebase et des sauvegardes                            |
 
 Les exemples et noms de ce dépôt sont fictifs : aucune donnée personnelle n'y est versionnée.
 

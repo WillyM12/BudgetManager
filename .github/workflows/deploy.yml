@@ -93,7 +93,7 @@ jobs:
       - name: Déployer règles, index et hébergement
         if: steps.config.outputs.ok == 'true'
         run: >
-          pnpm exec firebase deploy --config firebase/firebase.json
+          pnpm exec firebase deploy
           --project "$FIREBASE_PROJECT_ID" --only firestore,hosting
           --message "${{ inputs.ref || github.sha }}" --non-interactive
 

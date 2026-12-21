@@ -1,7 +1,7 @@
 {
   "hosting": {
-    "public": "../apps/web/dist",
-    "ignore": ["firebase.json", "**/.*"],
+    "public": "apps/web/dist",
+    "ignore": ["**/.*"],
     "rewrites": [{ "source": "**", "destination": "/index.html" }],
     "headers": [
       {
@@ -23,8 +23,8 @@
     ]
   },
   "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
+    "rules": "firebase/firestore.rules",
+    "indexes": "firebase/firestore.indexes.json"
   },
   "emulators": {
     "auth": { "port": 9099 },

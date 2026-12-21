@@ -96,7 +96,6 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
-          entryPoint: firebase
           # Canal unique : une seule adresse à autoriser dans Firebase Auth (docs/03-mise-en-place.md §2).
           channelId: preview
           expires: 30d

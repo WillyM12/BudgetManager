@@ -36,7 +36,7 @@ Dans **Settings** de `WillyM12/BudgetManager` :
 |---|---|---|
 | Nom du projet | `budgetmanager-dev` | `budgetmanager-prod` |
 
-Si l'identifiant proposé est différent, parce que le nom est déjà pris, note-le : il sert partout ensuite.
+Firebase ajoute souvent un suffixe à l'identifiant (par exemple `budgetmanager-dev-a86fc`) : c'est l'identifiant complet qui sert ensuite. Les exemples ci-dessous le notent `<projet-recette>` et `<projet-prod>`.
 
 1. **Créer le projet.** Désactiver Google Analytics. L'offre reste **Spark (gratuite)** : ne jamais passer à Blaze.
 2. **Authentication → Commencer → Google** : activer, puis choisir l'e-mail d'assistance.
@@ -48,7 +48,7 @@ Si l'identifiant proposé est différent, parce que le nom est déjà pris, note
    * nom `BudgetManager`, sans Firebase Hosting à cette étape ;
    * noter `apiKey`, `authDomain`, `projectId` et `appId`. Ces valeurs ne sont pas secrètes.
 5. **Hosting → Commencer** : passer les étapes d'installation, la CI s'en charge.
-6. **Recette uniquement, après la première prévisualisation** (§6) : **Authentication → Paramètres → Domaines autorisés → Ajouter un domaine**, avec le domaine de l'adresse de prévisualisation (`budgetmanager-dev--preview-xxxx.web.app`). Sans cela, la connexion Google y est refusée. Toutes les pull requests partagent cette adresse ; elle ne change que si aucune prévisualisation n'a été publiée pendant 30 jours.
+6. **Recette uniquement, après la première prévisualisation** (§6) : **Authentication → Paramètres → Domaines autorisés → Ajouter un domaine**, avec le domaine de l'adresse de prévisualisation (`<projet-recette>--preview-xxxx.web.app`). Sans cela, la connexion Google y est refusée. Toutes les pull requests partagent cette adresse ; elle ne change que si aucune prévisualisation n'a été publiée pendant 30 jours.
 
 ## 3. Google Cloud : compte de service pour la CI
 
@@ -61,7 +61,7 @@ Pour chacun des deux projets, sur https://console.cloud.google.com, en sélectio
    * *Administrateur des index Cloud Datastore* ;
    * *Utilisateur de Cloud Datastore*, pour la sauvegarde ;
    * *Consommateur Service Usage*.
-3. **Clés → Ajouter une clé → JSON**. Le fichier téléchargé est un secret : on le colle à l'étape 5, puis on le supprime du disque.
+3. Cliquer sur l'adresse e-mail du compte pour ouvrir sa page, puis onglet **Clés → Ajouter une clé → Créer une clé → JSON**. Le fichier téléchargé est un secret : on le colle à l'étape 5, puis on le supprime du disque.
 
 Si un déploiement échoue faute de droits, le message d'erreur nomme la permission manquante. Ajoute le rôle correspondant au compte de service.
 
@@ -118,6 +118,6 @@ Pour **production** uniquement :
 3. Toujours restaurer **d'abord en recette** pour vérifier :
 
    ```sh
-   FIREBASE_PROJECT_ID=budgetmanager-dev GOOGLE_APPLICATION_CREDENTIALS=cle-recette.json \
-     pnpm --filter @budget/scripts restore -- --file sauvegarde.json --confirm budgetmanager-dev
+   FIREBASE_PROJECT_ID=<projet-recette> GOOGLE_APPLICATION_CREDENTIALS=cle-recette.json \
+     pnpm --filter @budget/scripts restore -- --file sauvegarde.json --confirm <projet-recette>
    ```

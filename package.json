@@ -9,14 +9,14 @@
   },
   "scripts": {
     "dev": "pnpm --filter @budget/web dev",
-    "emulators": "firebase emulators:start --config firebase/firebase.json --only auth,firestore --project demo-budgetmanager",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-budgetmanager",
     "build": "pnpm -r build",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "test:rules": "firebase emulators:exec --config firebase/firebase.json --only firestore --project demo-budgetmanager \"pnpm --filter @budget/firebase test:rules\"",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-budgetmanager \"pnpm --filter @budget/firebase test:rules\"",
     "test:e2e": "pnpm --filter @budget/web test:e2e"
   },
   "devDependencies": {

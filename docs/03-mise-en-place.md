@@ -48,6 +48,7 @@ Si l'identifiant proposé est différent, parce que le nom est déjà pris, note
    * nom `BudgetManager`, sans Firebase Hosting à cette étape ;
    * noter `apiKey`, `authDomain`, `projectId` et `appId`. Ces valeurs ne sont pas secrètes.
 5. **Hosting → Commencer** : passer les étapes d'installation, la CI s'en charge.
+6. **Recette uniquement, après la première prévisualisation** (§6) : **Authentication → Paramètres → Domaines autorisés → Ajouter un domaine**, avec le domaine de l'adresse de prévisualisation (`budgetmanager-dev--preview-xxxx.web.app`). Sans cela, la connexion Google y est refusée. Toutes les pull requests partagent cette adresse ; elle ne change que si aucune prévisualisation n'a été publiée pendant 30 jours.
 
 ## 3. Google Cloud : compte de service pour la CI
 
@@ -98,7 +99,7 @@ Pour **production** uniquement :
 ## 6. Vérification
 
 1. Relancer la CI d'une pull request ouverte (**Re-run all jobs**). La prévisualisation publie une adresse dans la pull request.
-2. Sur cette adresse : se connecter avec Google. L'écran « Bonjour … » doit s'afficher.
+2. Autoriser son domaine dans Firebase (§2, étape 6), puis s'y connecter avec Google. L'écran « Bonjour … » doit s'afficher.
 3. Après la fusion sur `main` : la recette est disponible sur `https://<projet-recette>.web.app`.
 4. Release-please ouvre une pull request « chore(main): release 0.1.0 ». La fusionner déploie la **production**, sur `https://<projet-prod>.web.app`, après une sauvegarde.
 5. Sur chaque téléphone, ouvrir l'adresse de production, puis l'installer :
@@ -107,7 +108,7 @@ Pour **production** uniquement :
 
 ## Restaurer une sauvegarde
 
-1. Télécharger l'artefact depuis l'onglet **Actions** (workflow *Sauvegarde* ou *Version*).
+1. Télécharger l'artefact depuis l'onglet **Actions** (workflow *Sauvegarde*, ou *Livraison* pour la sauvegarde prise avant une mise en production).
 2. Déchiffrer :
 
    ```sh

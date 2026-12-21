@@ -97,4 +97,6 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
           entryPoint: firebase
-          expires: 7d
+          # Canal unique : une seule adresse à autoriser dans Firebase Auth (docs/03-mise-en-place.md §2).
+          channelId: preview
+          expires: 30d

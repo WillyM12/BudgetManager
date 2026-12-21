@@ -91,7 +91,7 @@ Les règles sont testées automatiquement avec l'émulateur.
 |---|---|---|---|
 | Projet Firebase | `budgetmanager-dev` | `budgetmanager-dev` | `budgetmanager-prod` |
 | Données | Fictives | Fictives (jeu de démonstration) | **Réelles** |
-| Hébergement | Canal temporaire, une adresse par pull request (7 jours) | Site principal du projet de dev | Site de production |
+| Hébergement | Canal `preview` partagé par les pull requests (30 jours) | Site principal du projet de dev | Site de production |
 | Worker | Aucun (opérations simulées) | `bank-sync-dev` (banque bac à sable) | `bank-sync` |
 | Déclencheur | Ouverture ou mise à jour d'une pull request | Fusion sur `main` | **Publication d'une version** (décision manuelle) |
 

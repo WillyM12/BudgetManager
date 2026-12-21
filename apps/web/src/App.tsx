@@ -1,6 +1,16 @@
+import { useEffect } from 'react';
 import { useAuth } from './auth/AuthContext';
+import { HouseholdProvider, useHouseholdState } from './app/HouseholdContext';
+import { MonthProvider } from './app/MonthContext';
+import { useRouter } from './app/router';
 import { UpdatePrompt } from './pwa/UpdatePrompt';
-import { Home } from './screens/Home';
+import { ChargeFormScreen } from './screens/ChargeFormScreen';
+import { ChargesScreen } from './screens/ChargesScreen';
+import { DetailScreen } from './screens/DetailScreen';
+import { HomeScreen } from './screens/HomeScreen';
+import { IncomesScreen } from './screens/IncomesScreen';
+import { Onboarding } from './screens/Onboarding';
+import { SettingsScreen } from './screens/SettingsScreen';
 import { SignIn } from './screens/SignIn';
 
 export function App() {
@@ -8,16 +18,55 @@ export function App() {
 
   return (
     <>
-      {state.status === 'loading' && (
-        <p aria-busy="true" className="visually-hidden">
-          Chargement…
-        </p>
-      )}
+      {state.status === 'loading' && <Loading />}
       {state.status === 'signedOut' && <SignIn />}
       {state.status === 'signedIn' && (
-        <Home name={state.user.displayName?.split(' ')[0] ?? state.user.email ?? ''} />
+        <HouseholdProvider uid={state.user.uid}>
+          <HouseholdGate
+            uid={state.user.uid}
+            defaultName={state.user.displayName?.split(' ')[0] ?? ''}
+          />
+        </HouseholdProvider>
       )}
       <UpdatePrompt />
     </>
   );
+}
+
+function Loading() {
+  return (
+    <p aria-busy="true" className="visually-hidden">
+      Chargement…
+    </p>
+  );
+}
+
+function HouseholdGate({ uid, defaultName }: { uid: string; defaultName: string }) {
+  const household = useHouseholdState();
+  if (household.status === 'loading') return <Loading />;
+  if (household.status === 'none') return <Onboarding uid={uid} defaultName={defaultName} />;
+  return (
+    <MonthProvider>
+      <Routes uid={uid} />
+    </MonthProvider>
+  );
+}
+
+function Routes({ uid }: { uid: string }) {
+  const { path, params, navigate } = useRouter();
+  const known = /^\/(charges(\/[\w-]+)?|revenus|detail|reglages)?$/.test(path);
+
+  // Lien d'invitation ouvert par un membre déjà installé, ou adresse inconnue : accueil.
+  useEffect(() => {
+    if (params.has('invitation') || !known) navigate('/', { replace: true });
+  }, [params, known, navigate]);
+
+  if (path === '/charges') return <ChargesScreen />;
+  if (path === '/charges/nouvelle') return <ChargeFormScreen chargeId={null} />;
+  if (path.startsWith('/charges/'))
+    return <ChargeFormScreen chargeId={path.slice('/charges/'.length)} />;
+  if (path === '/revenus') return <IncomesScreen />;
+  if (path === '/detail') return <DetailScreen />;
+  if (path === '/reglages') return <SettingsScreen uid={uid} />;
+  return <HomeScreen />;
 }

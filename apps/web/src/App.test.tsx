@@ -1,97 +1,129 @@
-import { act } from 'react';
-import { render, screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { Auth, User } from 'firebase/auth';
-import { App } from './App';
-import { AuthProvider } from './auth/AuthContext';
+import { MemoryRepository, referenceHousehold, UID_A } from './test/memoryRepository';
+import { authMock, pwaMock } from './test/mocks';
+import { emitUser, renderApp } from './test/renderApp';
 
-const firebaseAuth = vi.hoisted(() => ({
-  listener: null as ((user: Partial<User> | null) => void) | null,
-  signInWithPopup: vi.fn(),
-  signOut: vi.fn(),
-}));
-
-vi.mock('firebase/auth', () => ({
-  GoogleAuthProvider: class {
-    providerId = 'google.com';
-  },
-  onAuthStateChanged: (_auth: Auth, cb: (user: Partial<User> | null) => void) => {
-    firebaseAuth.listener = cb;
-    return () => {};
-  },
-  signInWithPopup: firebaseAuth.signInWithPopup,
-  signOut: firebaseAuth.signOut,
-}));
-
-const pwa = vi.hoisted(() => ({ needRefresh: false, update: vi.fn() }));
-vi.mock('virtual:pwa-register/react', () => ({
-  useRegisterSW: () => ({
-    needRefresh: [pwa.needRefresh, vi.fn()],
-    offlineReady: [false, vi.fn()],
-    updateServiceWorker: pwa.update,
-  }),
-}));
-
-function renderApp() {
-  render(
-    <AuthProvider auth={{} as Auth}>
-      <App />
-    </AuthProvider>,
-  );
-}
-
-function emit(user: Partial<User> | null) {
-  act(() => firebaseAuth.listener?.(user));
-}
+const camille = { uid: UID_A, displayName: 'Camille Durand', email: 'camille@example.com' };
 
 beforeEach(() => {
-  pwa.needRefresh = false;
+  pwaMock.needRefresh = false;
   vi.clearAllMocks();
 });
 
-describe('App', () => {
+describe('connexion', () => {
   it('propose la connexion quand personne n’est connecté', () => {
-    renderApp();
-    emit(null);
+    renderApp({ user: null });
     expect(screen.getByRole('button', { name: 'Se connecter avec Google' })).toBeVisible();
   });
 
   it('lance la connexion Google', async () => {
-    renderApp();
-    emit(null);
+    renderApp({ user: null });
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter avec Google' }));
-    expect(firebaseAuth.signInWithPopup).toHaveBeenCalledOnce();
+    expect(authMock.signInWithPopup).toHaveBeenCalledOnce();
   });
 
   it('affiche une erreur si la connexion échoue', async () => {
-    firebaseAuth.signInWithPopup.mockRejectedValueOnce(new Error('popup fermée'));
-    renderApp();
-    emit(null);
+    authMock.signInWithPopup.mockRejectedValueOnce(new Error('popup fermée'));
+    renderApp({ user: null });
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter avec Google' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('La connexion a échoué');
   });
 
-  it('accueille l’utilisateur connecté par son prénom et affiche la version', () => {
+  it('attend la réponse de Firebase avant d’afficher quoi que ce soit', () => {
     renderApp();
-    emit({ uid: 'a', displayName: 'Camille Durand', email: 'camille@example.com' });
-    expect(screen.getByRole('heading', { name: 'Bonjour Camille' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Se connecter avec Google' })).toBeNull();
+    emitUser(null);
+    expect(screen.getByRole('button', { name: 'Se connecter avec Google' })).toBeVisible();
+  });
+
+  it('permet de se déconnecter depuis les réglages', async () => {
+    renderApp({ repository: referenceHousehold(), path: '/reglages', user: camille });
+    await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
+    expect(authMock.signOut).toHaveBeenCalledOnce();
     expect(screen.getByText(/^Version /)).toBeVisible();
   });
+});
 
-  it('permet de se déconnecter', async () => {
-    renderApp();
-    emit({ uid: 'a', displayName: 'Camille Durand', email: 'camille@example.com' });
-    await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }));
-    expect(firebaseAuth.signOut).toHaveBeenCalledOnce();
+describe('mise à jour', () => {
+  it('propose la mise à jour sans recharger d’office', async () => {
+    pwaMock.needRefresh = true;
+    renderApp({ user: null });
+    expect(screen.getByRole('status')).toHaveTextContent('Nouvelle version disponible');
+    expect(pwaMock.update).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }));
+    expect(pwaMock.update).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('navigation', () => {
+  it('renvoie une adresse inconnue vers l’accueil', () => {
+    renderApp({ repository: referenceHousehold(), path: '/inconnue', user: camille });
+    expect(screen.getByRole('heading', { name: 'Budget du mois' })).toBeVisible();
+    expect(window.location.pathname).toBe('/');
   });
 
-  it('propose la mise à jour sans recharger d’office', async () => {
-    pwa.needRefresh = true;
-    renderApp();
-    emit(null);
-    expect(screen.getByRole('status')).toHaveTextContent('Nouvelle version disponible');
-    expect(pwa.update).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Mettre à jour' }));
-    expect(pwa.update).toHaveBeenCalledWith(true);
+  it('passe d’un écran à l’autre par le menu', async () => {
+    renderApp({ repository: referenceHousehold(), user: camille });
+    const nav = () => screen.getByRole('navigation', { name: 'Navigation principale' });
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Charges' }));
+    expect(screen.getByRole('heading', { name: 'Charges' })).toBeVisible();
+    expect(within(nav()).getByRole('link', { name: 'Charges' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Revenus' }));
+    expect(screen.getByRole('heading', { name: 'Revenus' })).toBeVisible();
+  });
+});
+
+describe('mise en route du foyer', () => {
+  it('crée le foyer avec le prénom proposé par Google', async () => {
+    const repository = new MemoryRepository();
+    renderApp({ repository, user: camille });
+
+    expect(screen.getByLabelText('Votre prénom')).toHaveValue('Camille');
+    await userEvent.click(screen.getByRole('button', { name: 'Créer notre foyer' }));
+
+    expect(await screen.findByRole('heading', { name: 'Budget du mois' })).toBeVisible();
+    const [household] = [...repository.households.values()];
+    expect(household?.members).toEqual([UID_A]);
+    expect(screen.getByRole('link', { name: 'Inviter mon conjoint' })).toBeVisible();
+  });
+
+  it('exige un prénom', async () => {
+    renderApp({ user: { ...camille, displayName: null } });
+    await userEvent.click(screen.getByRole('button', { name: 'Créer notre foyer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Indiquez votre prénom');
+  });
+
+  it('invite le conjoint, qui rejoint le foyer avec le lien', async () => {
+    const repository = new MemoryRepository();
+    const hid = await repository.createHousehold(UID_A, 'Camille');
+    const invitation = await repository.createInvitation(hid, UID_A, 'Camille');
+
+    renderApp({
+      repository,
+      path: `/?invitation=${invitation.code}`,
+      user: { uid: 'uid-membre-b', displayName: 'Dominique Martin' },
+    });
+
+    expect(
+      await screen.findByText('Camille vous invite à partager le budget du foyer.'),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Rejoindre le foyer' }));
+
+    expect(await screen.findByRole('heading', { name: 'Budget du mois' })).toBeVisible();
+    expect(repository.households.get(hid)?.members).toEqual([UID_A, 'uid-membre-b']);
+    expect(window.location.search).toBe('');
+  });
+
+  it('signale une invitation inconnue', async () => {
+    renderApp({ path: '/?invitation=inconnue', user: camille });
+    expect(await screen.findByRole('heading', { name: 'Invitation invalide' })).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Créer un nouveau foyer à la place' }),
+    );
+    expect(screen.getByRole('button', { name: 'Créer notre foyer' })).toBeVisible();
   });
 });

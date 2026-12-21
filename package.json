@@ -17,7 +17,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:rules": "firebase emulators:exec --only firestore --project demo-budgetmanager \"pnpm --filter @budget/firebase test:rules\"",
-    "test:e2e": "pnpm --filter @budget/web test:e2e"
+    "test:e2e": "firebase emulators:exec --only auth,firestore --project demo-budgetmanager \"pnpm --filter @budget/web test:e2e\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

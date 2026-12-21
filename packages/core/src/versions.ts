@@ -74,3 +74,11 @@ function closeAt(version: ChargeVersion, last: MonthKey): ChargeVersion {
   if (version.to !== undefined && version.to <= last) return version;
   return { from: version.from, to: last, amount: version.amount };
 }
+
+/** Fixe le motif de reconnaissance bancaire ; vide, il est retiré. */
+export function withBankPattern(charge: Charge, pattern: string): Charge {
+  const { id, label, categoryId, periodicity, owner, payer, versions } = charge;
+  const base: Charge = { id, label, categoryId, periodicity, owner, payer, versions };
+  const trimmed = pattern.trim();
+  return trimmed ? { ...base, bankPattern: trimmed } : base;
+}

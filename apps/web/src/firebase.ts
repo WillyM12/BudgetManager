@@ -21,6 +21,7 @@ auth.languageCode = 'fr';
 
 // Cache local persistant : l'appli reste consultable hors ligne (spec §7).
 export const db = initializeFirestore(firebaseApp, {
+  ignoreUndefinedProperties: true,
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
 });
 

@@ -1,0 +1,150 @@
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-3);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.kicker {
+  display: block;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.avatars {
+  display: flex;
+  gap: 6px;
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-1) var(--space-4) calc(96px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.months {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.monthName {
+  flex: 1;
+  text-align: center;
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.today {
+  text-align: center;
+  border: 0;
+  background: none;
+  color: var(--color-accent-strong);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.nav {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-subtle);
+  padding: 6px 4px calc(10px + env(safe-area-inset-bottom));
+  z-index: 10;
+}
+
+.navLink {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 6px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7180;
+  text-decoration: none;
+}
+
+.navLink[aria-current='page'] {
+  color: var(--color-accent);
+}
+
+/* Ordinateur : navigation latérale (spec §5.7) */
+@media (min-width: 900px) {
+  .shell {
+    padding-left: 220px;
+  }
+
+  .nav {
+    inset: 0 auto 0 0;
+    width: 220px;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-5) var(--space-3);
+    border-top: 0;
+    border-right: 1px solid var(--color-subtle);
+  }
+
+  .navLink {
+    flex: none;
+    flex-direction: row;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-radius: 10px;
+    font-size: 15px;
+  }
+
+  .navLink[aria-current='page'] {
+    background: var(--color-accent-tint);
+  }
+
+  .main {
+    padding-bottom: var(--space-6);
+  }
+}

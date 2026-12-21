@@ -133,7 +133,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
   * motif de reconnaissance bancaire facultatif, qui crée une règle (5.5).
 * **Historique versionné** : modifier un montant crée une nouvelle version « à partir du mois X ». Les mois passés ne changent jamais.
 * **Catégories libres** : l'utilisateur peut créer, renommer, archiver ou réordonner les catégories. Catégories initiales proposées : Logement, Vie courante, Enfant, Banque & santé, Crédits.
-* Reprise initiale des charges de l'Excel par un script d'import exécuté en local (le classeur n'entre jamais dans le dépôt).
+* Reprise initiale des charges et des paramètres de l'Excel par un script exécuté en local. Il lit un fichier de reprise tenu hors du dépôt, qui transcrit l'Excel avec les décisions prises (ni le classeur ni ce fichier n'entrent dans le dépôt). Le script simule d'abord, puis écrit sur confirmation ; il est rejouable.
 * Une charge dont le montant n'est pas encore connu n'est pas estimée : elle est créée quand le montant réel est connu.
 
 ### 5.3 Revenus (saisie mensuelle)

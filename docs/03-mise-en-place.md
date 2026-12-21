@@ -106,6 +106,27 @@ Pour **production** uniquement :
    * Android (Chrome) : menu, puis *Installer l'application* ;
    * iPhone (Safari) : bouton Partager, puis *Sur l'écran d'accueil*.
 
+## Reprise initiale des données
+
+À faire une seule fois, après la première mise en production, quand les deux conjoints ont rejoint le foyer dans l'appli.
+
+1. Préparer le fichier de reprise **hors de ce dépôt**, au format de `scripts/reprise.exemple.json` : paramètres du foyer et de chaque conjoint (désigné par son prénom tel qu'affiché dans l'appli), catégories, charges. Les montants s'écrivent comme dans l'appli (« 1 440 », « 4,8 % ») ; une charge annuelle porte son montant annuel.
+2. S'identifier auprès de Google Cloud avec son propre compte, sans clé de compte de service :
+
+   ```sh
+   gcloud auth application-default login
+   ```
+
+3. Simuler : le script vérifie le fichier, retrouve le foyer et affiche les totaux du premier mois, sans rien écrire. Les comparer à l'Excel.
+
+   ```sh
+   FIREBASE_PROJECT_ID=<projet-prod> pnpm --filter @budget/scripts reprise -- --fichier <chemin>/reprise.json
+   ```
+
+4. Écrire, en ajoutant `--apply --confirm <projet-prod>`. La reprise est rejouable : relancée après une correction du fichier, elle remplace ses propres documents sans créer de doublon.
+
+Pour s'entraîner, la même commande fonctionne sur l'émulateur (`FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`) ou en recette.
+
 ## Restaurer une sauvegarde
 
 1. Télécharger l'artefact depuis l'onglet **Actions** (workflow *Sauvegarde*, ou *Livraison* pour la sauvegarde prise avant une mise en production).

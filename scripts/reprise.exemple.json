@@ -1,0 +1,57 @@
+{
+  "format": "budgetmanager-reprise",
+  "version": 1,
+  "aPartirDe": "2026-12",
+  "foyer": {
+    "tauxFoyer": "4,8 %",
+    "mensualiteEmprunt": 1400,
+    "epargneCommune": 200
+  },
+  "membres": {
+    "Camille": { "tauxIndividualise": "6 %" },
+    "Dominique": { "tauxIndividualise": "3 %", "valeurTicketResto": 0, "partEmployeur": 0 }
+  },
+  "categories": ["Logement", "Vie courante", "Banque & santé", "Crédits", "Loisirs"],
+  "charges": [
+    {
+      "libelle": "Courses",
+      "montant": 1240,
+      "categorie": "Vie courante",
+      "chargeDe": "commun"
+    },
+    {
+      "libelle": "Taxe foncière",
+      "montant": "1 440",
+      "periodicite": "annuelle",
+      "categorie": "Logement",
+      "chargeDe": "commun",
+      "motifBancaire": "IMPOTS FONCIER"
+    },
+    {
+      "libelle": "Mutuelle famille",
+      "montant": 40,
+      "categorie": "Banque & santé",
+      "chargeDe": "commun",
+      "payeeDepuis": "Dominique"
+    },
+    {
+      "libelle": "Crédit électroménager",
+      "montant": 100,
+      "categorie": "Crédits",
+      "chargeDe": "commun",
+      "dernierMois": "2027-11"
+    },
+    {
+      "libelle": "Transport",
+      "montant": 200,
+      "categorie": "Vie courante",
+      "chargeDe": "Camille"
+    },
+    {
+      "libelle": "Sport",
+      "montant": 100,
+      "categorie": "Loisirs",
+      "chargeDe": "Dominique"
+    }
+  ]
+}

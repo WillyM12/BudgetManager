@@ -8,7 +8,8 @@
     "restore": "node src/restore.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "migrate": "node src/migrate.ts"
+    "migrate": "node src/migrate.ts",
+    "reprise": "node src/reprise.ts"
   },
   "dependencies": {
     "@budget/core": "workspace:*",

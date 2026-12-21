@@ -1,0 +1,111 @@
+# Déploiement réutilisable, appelé par livraison.yml.
+# Variables et secrets : ceux de l'environnement GitHub `recette` ou `production`.
+name: Déploiement
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: recette ou production
+        type: string
+        required: true
+      ref:
+        description: Commit ou étiquette à déployer
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Déploiement (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: https://${{ vars.FIREBASE_PROJECT_ID }}.web.app
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      TARGET: ${{ inputs.environment }}
+      FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+      FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+      FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+      FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+    steps:
+      - name: Vérifier la configuration
+        id: config
+        run: |
+          if [ -n "$FIREBASE_PROJECT_ID" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # La production doit être configurée : une publication ne doit jamais passer inaperçue.
+          if [ "$TARGET" = "production" ]; then
+            echo "::error::Production non configurée (voir docs/03-mise-en-place.md)."
+            exit 1
+          fi
+          echo "::notice::Recette non configurée (voir docs/03-mise-en-place.md) : déploiement ignoré."
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.ok == 'true'
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/setup
+        if: steps.config.outputs.ok == 'true'
+
+      - name: Identifiants du compte de service
+        if: steps.config.outputs.ok == 'true'
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SERVICE_ACCOUNT" ]; then echo "::error::Secret FIREBASE_SERVICE_ACCOUNT manquant pour $TARGET."; exit 1; fi
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+
+      # 1. Sauvegarde chiffrée avant toute modification (production uniquement)
+      - name: Installer age
+        if: steps.config.outputs.ok == 'true' && inputs.environment == 'production'
+        run: sudo apt-get install -y age
+      - name: Sauvegarde avant déploiement
+        if: steps.config.outputs.ok == 'true' && inputs.environment == 'production'
+        run: pnpm --filter @budget/scripts backup -- --out "$RUNNER_TEMP/backup"
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      - uses: actions/upload-artifact@v7
+        if: steps.config.outputs.ok == 'true' && inputs.environment == 'production'
+        with:
+          name: sauvegarde-avant-${{ inputs.ref || github.sha }}
+          path: ${{ runner.temp }}/backup
+          retention-days: 90
+
+      # 2. Construction de l'appli avec la configuration de l'environnement
+      - name: Construction
+        if: steps.config.outputs.ok == 'true'
+        run: pnpm --filter @budget/web build
+        env:
+          VITE_FIREBASE_API_KEY: ${{ env.FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ env.FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ env.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ env.FIREBASE_APP_ID }}
+          VITE_ENV_LABEL: ${{ inputs.environment != 'production' && 'Recette' || '' }}
+
+      # 3. Règles et index, puis appli
+      - name: Déployer règles, index et hébergement
+        if: steps.config.outputs.ok == 'true'
+        run: >
+          pnpm exec firebase deploy --config firebase/firebase.json
+          --project "$FIREBASE_PROJECT_ID" --only firestore,hosting
+          --message "${{ inputs.ref || github.sha }}" --non-interactive
+
+      # 4. Test de fumée : l'appli répond et sert la bonne version
+      - name: Test de fumée
+        if: steps.config.outputs.ok == 'true'
+        run: |
+          url="https://$FIREBASE_PROJECT_ID.web.app"
+          curl --fail --silent --show-error "$url" | grep -q '<div id="root">'
+          curl --fail --silent --show-error "$url/manifest.webmanifest" | grep -q '"BudgetManager"'
+          echo "✅ $url répond"
+
+      - name: Nettoyage
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

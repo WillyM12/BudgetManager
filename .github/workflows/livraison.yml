@@ -1,0 +1,56 @@
+name: Livraison
+
+# À chaque fusion sur main :
+#   1. la CI complète est rejouée sur le code fusionné (filet de sécurité) ;
+#   2. la recette est mise à jour ;
+#   3. release-please tient à jour la pull request « chore(main): release x.y.z ».
+# Publier = fusionner cette pull request : la production est alors déployée.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    # Droits du job de prévisualisation (ignoré ici, mais vérifié par GitHub).
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+
+  recette:
+    needs: ci
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: recette
+    secrets: inherit
+
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          # Jeton personnel : une pull request créée avec GITHUB_TOKEN ne déclenche pas la CI,
+          # et la pull request de version resterait bloquée par la protection de main.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  production:
+    needs: [ci, release-please]
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+      ref: ${{ needs.release-please.outputs.tag_name }}
+    secrets: inherit

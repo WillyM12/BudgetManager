@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  pull_request:
+  # Rejouée sur main par livraison.yml, avant tout déploiement.
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  qualite:
+    name: Qualité et tests unitaires
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: couverture-core
+          path: packages/core/coverage
+          retention-days: 14
+
+  regles:
+    name: Règles d'accès Firestore
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: pnpm test:rules
+
+  e2e:
+    name: Tests de bout en bout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @budget/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: rapport-playwright
+          path: apps/web/playwright-report
+          retention-days: 14
+
+  # Une adresse de test par pull request, sur le projet de recette (données fictives).
+  previsualisation:
+    name: Prévisualisation
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    needs: [qualite, regles, e2e]
+    runs-on: ubuntu-latest
+    environment: recette
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    steps:
+      - name: Vérifier la configuration
+        id: config
+        run: |
+          if [ -n "$PROJECT" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::Recette non configurée (voir docs/03-mise-en-place.md) : prévisualisation ignorée."
+          fi
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.ok == 'true'
+      - uses: ./.github/actions/setup
+        if: steps.config.outputs.ok == 'true'
+      - name: Construction (configuration de recette)
+        if: steps.config.outputs.ok == 'true'
+        run: pnpm --filter @budget/web build
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          VITE_ENV_LABEL: Prévisualisation PR ${{ github.event.number }}
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: steps.config.outputs.ok == 'true'
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          entryPoint: firebase
+          expires: 7d

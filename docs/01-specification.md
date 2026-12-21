@@ -107,6 +107,9 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
 * `L_p` négatif ou supérieur à E : le mois est affiché en alerte « équilibre impossible par l'emprunt seul ». On n'applique pas de plafond silencieux.
 * Mois sans saisie de salaire : on reprend les valeurs du mois précédent, affichées comme estimation.
 * Charge qui commence ou se termine au milieu de la période : on prend le montant mensuel entier si la charge est active dans le mois. Un prorata au jour n'est pas prévu.
+* Taux individualisés tous deux au-dessus (ou tous deux en dessous) du taux du foyer : c'est incohérent, puisque le taux du foyer est une moyenne des deux. Le mois est affiché en alerte. Au-dessus, le plus grand écart verse la compensation ; en dessous, il n'y a pas de compensation.
+* Revenus nuls pour les deux : prorata fixé à 50/50, avec une alerte.
+* Montants arrondis au centime le plus proche, demi-centime vers le haut, uniquement à l'affichage et au figement du mois.
 
 ## 5. Fonctionnalités
 

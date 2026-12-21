@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "dev": "budgetmanager-dev",
+    "prod": "budgetmanager-prod"
+  }
+}

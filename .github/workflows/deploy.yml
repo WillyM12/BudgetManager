@@ -78,7 +78,12 @@ jobs:
           path: ${{ runner.temp }}/backup
           retention-days: 90
 
-      # 2. Construction de l'appli avec la configuration de l'environnement
+      # 2. Migrations des données (docs/02-architecture.md §8.3), avant la nouvelle appli
+      - name: Migrations des données
+        if: steps.config.outputs.ok == 'true'
+        run: pnpm --filter @budget/scripts migrate
+
+      # 3. Construction de l'appli avec la configuration de l'environnement
       - name: Construction
         if: steps.config.outputs.ok == 'true'
         run: pnpm --filter @budget/web build
@@ -89,7 +94,7 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ env.FIREBASE_APP_ID }}
           VITE_ENV_LABEL: ${{ inputs.environment != 'production' && 'Recette' || '' }}
 
-      # 3. Règles et index, puis appli
+      # 4. Règles et index, puis appli
       - name: Déployer règles, index et hébergement
         if: steps.config.outputs.ok == 'true'
         run: >
@@ -97,7 +102,7 @@ jobs:
           --project "$FIREBASE_PROJECT_ID" --only firestore,hosting
           --message "${{ inputs.ref || github.sha }}" --non-interactive
 
-      # 4. Test de fumée : l'appli répond et sert la bonne version
+      # 5. Test de fumée : l'appli répond et sert la bonne version
       - name: Test de fumée
         if: steps.config.outputs.ok == 'true'
         run: |

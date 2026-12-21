@@ -5,8 +5,8 @@
  *
  * Les clés AAAA-MM se comparent dans l'ordre alphabétique.
  */
-import type { Charge, ChargeVersion, Dated } from './model';
-import { addMonths, type MonthKey } from './month';
+import type { Charge, ChargeVersion, Dated } from './model.ts';
+import { addMonths, type MonthKey } from './month.ts';
 
 /** Version en vigueur au mois donné : la plus récente qui a commencé. */
 export function valueAt<T>(versions: readonly Dated<T>[], month: MonthKey): Dated<T> | undefined {

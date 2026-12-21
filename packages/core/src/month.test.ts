@@ -6,7 +6,7 @@ import {
   parseMonthKey,
   salaryMonthOfBudget,
   toMonthKey,
-} from './month';
+} from './month.ts';
 
 describe('clés de mois', () => {
   it('reconnaît le format AAAA-MM', () => {

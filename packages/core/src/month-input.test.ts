@@ -1,7 +1,7 @@
-import { computeMonth } from './budget';
-import type { Charge, Dated, HouseholdSettings, Income, MemberSettings } from './model';
-import { roundCents } from './money';
-import { assembleMonth, type MonthData } from './month-input';
+import { computeMonth } from './budget.ts';
+import type { Charge, Dated, HouseholdSettings, Income, MemberSettings } from './model.ts';
+import { roundCents } from './money.ts';
+import { assembleMonth, type MonthData } from './month-input.ts';
 
 const A = 'uid-membre-a';
 const B = 'uid-membre-b';

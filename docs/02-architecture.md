@@ -45,7 +45,7 @@ BudgetManager/
 ├── packages/core/         Règles de calcul, modèle, migrations (TypeScript pur)
 ├── workers/bank-sync/     Cloudflare Worker de synchronisation bancaire
 ├── firebase/              firestore.rules, firestore.indexes.json et leurs tests (firebase.json à la racine)
-├── scripts/               Migrations, sauvegarde et restauration, import de l'Excel
+├── scripts/               Migrations, sauvegarde et restauration, reprise initiale
 ├── docs/                  Analyse, spécification, architecture, décisions (ADR)
 └── .github/workflows/     Intégration et livraison continues
 ```
@@ -144,7 +144,9 @@ L'environnement GitHub `production` contient les secrets de production. Il n'est
 
 ### 8.3 Migrations
 
-* Chaque foyer porte un `schemaVersion`. Les migrations sont numérotées dans `packages/core/migrations`, testées unitairement, puis exécutées en recette avant la production.
+* Chaque foyer porte un `schemaVersion`. Les migrations sont numérotées dans `packages/core/src/migrations.ts`, testées unitairement, puis exécutées par `scripts/migrate.ts` à chaque déploiement : en recette, puis en production.
+* Chaque migration est rejouable. La version du foyer est enregistrée après chaque migration, pour qu'une reprise après interruption reparte au bon endroit. Le script refuse de toucher à un foyer d'une version plus récente que son code.
+* Le format des documents (`packages/core/src/documents.ts`) est partagé par l'appli, les migrations et la reprise initiale.
 * **Elles se font en deux temps** : la version N ajoute (nouveau champ, double écriture), et la version N+1 retire l'ancien champ. Une version précédente reste ainsi compatible avec les données migrées, ce qui garantit le retour arrière.
 
 ### 8.4 Sauvegardes

@@ -1,4 +1,4 @@
-import { mealVoucherUsage } from './meal-vouchers';
+import { mealVoucherUsage } from './meal-vouchers.ts';
 
 describe('mealVoucherUsage', () => {
   it('déduit les TR dépensés du solde de la carte', () => {

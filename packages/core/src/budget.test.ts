@@ -1,5 +1,10 @@
-import { computeMonth, type MemberMonthInput, type MonthInput, type MonthResult } from './budget';
-import { roundCents } from './money';
+import {
+  computeMonth,
+  type MemberMonthInput,
+  type MonthInput,
+  type MonthResult,
+} from './budget.ts';
+import { roundCents } from './money.ts';
 
 /** Cas de référence fictif, docs/01-specification.md §4.3. */
 const memberA: MemberMonthInput = {

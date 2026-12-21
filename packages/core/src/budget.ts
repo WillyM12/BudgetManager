@@ -5,7 +5,7 @@
  * restent en nombres flottants ; l'arrondi au centime se fait à l'affichage
  * ou au figement du mois.
  */
-import { mapPair, type Pair } from './pair';
+import { mapPair, type Pair } from './pair.ts';
 
 /** Données d'un conjoint pour le mois budgétaire M (§4.1). */
 export interface MemberMonthInput {

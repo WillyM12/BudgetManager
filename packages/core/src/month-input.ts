@@ -2,11 +2,11 @@
  * Assemble les données d'entrée d'un mois budgétaire (docs/01-specification.md
  * §4.1) à partir des données saisies : paramètres datés, charges, revenus.
  */
-import type { MemberMonthInput, MonthInput } from './budget';
-import type { Charge, Dated, HouseholdSettings, Income, MemberSettings } from './model';
-import { salaryMonthOfBudget, type MonthKey } from './month';
-import { mapPair, type Pair } from './pair';
-import { chargeAmountAt, chargeSpan, valueAt } from './versions';
+import type { MemberMonthInput, MonthInput } from './budget.ts';
+import type { Charge, Dated, HouseholdSettings, Income, MemberSettings } from './model.ts';
+import { salaryMonthOfBudget, type MonthKey } from './month.ts';
+import { mapPair, type Pair } from './pair.ts';
+import { chargeAmountAt, chargeSpan, valueAt } from './versions.ts';
 
 export interface MonthData {
   /** Mois budgétaire M. */

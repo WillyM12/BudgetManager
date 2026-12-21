@@ -31,3 +31,12 @@ test-results/
 .vscode/*
 !.vscode/extensions.json
 .claude/settings.local.json
+
+# Données réelles : jamais dans ce dépôt public (voir scripts/reprise.exemple.json)
+*.xlsx
+*.xls
+*.ods
+reprise*.json
+!scripts/reprise.exemple.json
+sauvegardes/
+*.age

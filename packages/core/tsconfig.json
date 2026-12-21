@@ -1,7 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["vitest/globals"]
+    "types": ["vitest/globals"],
+    // Exécutable tel quel par Node (scripts) : imports en .ts, syntaxe effaçable.
+    "erasableSyntaxOnly": true
   },
   "include": ["src", "vitest.config.ts"]
 }

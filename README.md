@@ -22,7 +22,7 @@ Les exemples et noms de ce dépôt sont fictifs : aucune donnée personnelle n'y
 apps/web          Application PWA (React, TypeScript, Vite)
 packages/core     Règles de calcul, en TypeScript pur, testées à 100 %
 firebase          Configuration, règles d'accès Firestore et leurs tests
-scripts           Sauvegarde et restauration
+scripts           Sauvegarde, restauration, migrations et reprise initiale
 ```
 
 ## Développer

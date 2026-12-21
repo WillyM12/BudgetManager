@@ -5,7 +5,7 @@ import {
   parsePercent,
   roundCents,
   toInputValue,
-} from './money';
+} from './money.ts';
 
 // Intl utilise des espaces insécables : on les normalise pour la lisibilité des tests.
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');

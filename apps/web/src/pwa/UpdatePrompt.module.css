@@ -1,0 +1,40 @@
+.banner {
+  position: fixed;
+  inset: auto var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom)) var(--space-4);
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.later,
+.update {
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.later {
+  background: transparent;
+  color: inherit;
+}
+
+.update {
+  background: var(--color-accent);
+  color: white;
+}

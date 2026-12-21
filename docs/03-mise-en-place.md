@@ -109,6 +109,15 @@ Pour **production** uniquement :
    * Android (Chrome) : menu, puis *Installer l'application* ;
    * iPhone (Safari) : bouton Partager, puis *Sur l'écran d'accueil*.
 
+## Redéployer une version
+
+Après un changement de variable d'environnement, ou pour revenir à une version précédente : onglet **Actions → Redéploiement → Run workflow**, depuis `main`.
+
+* *Environnement* : production ou recette.
+* *Version* : une version publiée (`vX.Y.Z`) ; vide, la dernière.
+
+Le déploiement est le même qu'à une publication : sauvegarde (en production), migrations, règles et appli, test de fumée. Revenir à une version plus ancienne que les données échoue aux migrations, sans rien modifier : restaurer alors la sauvegarde.
+
 ## Reprise initiale des données
 
 À faire une seule fois, après la première mise en production, quand les deux conjoints ont rejoint le foyer dans l'appli.

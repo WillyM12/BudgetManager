@@ -1,0 +1,53 @@
+# Redéploie une version déjà publiée, sans en publier une nouvelle : après un
+# changement de configuration (variables d'environnement), ou pour revenir à
+# une version précédente. Lancement : onglet Actions → Redéploiement → Run workflow.
+name: Redéploiement
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environnement
+        type: choice
+        options: [production, recette]
+        default: production
+      version:
+        description: Version publiée à déployer (vX.Y.Z) ; vide = la dernière
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Version à déployer
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          tag="$VERSION"
+          if [ -z "$tag" ]; then
+            tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          fi
+          # Seule une version publiée peut être déployée : jamais une branche.
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version invalide : « $tag » (attendu : vX.Y.Z)."
+            exit 1
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "::notice::Déploiement de $tag en ${{ inputs.environment }}"
+
+  deploy:
+    needs: version
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: ${{ inputs.environment }}
+      ref: ${{ needs.version.outputs.tag }}
+    secrets: inherit

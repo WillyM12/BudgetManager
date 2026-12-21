@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+  - firebase
+  - scripts
+
+# Scripts d'installation inutiles ici (télémétrie, binaires optionnels)
+ignoredBuiltDependencies:
+  - '@firebase/util'
+  - protobufjs

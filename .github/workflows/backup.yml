@@ -1,0 +1,47 @@
+name: Sauvegarde
+
+# Sauvegarde chiffrée hebdomadaire de la production, conservée 90 jours.
+on:
+  schedule:
+    - cron: '0 3 * * 1' # lundi 3 h UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Vérifier la configuration
+        id: config
+        run: |
+          if [ -n "$PROJECT" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else
+            echo "::notice::Production non configurée : rien à sauvegarder."
+          fi
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+      - uses: actions/checkout@v7
+        if: steps.config.outputs.ok == 'true'
+      - uses: ./.github/actions/setup
+        if: steps.config.outputs.ok == 'true'
+      - run: sudo apt-get install -y age
+        if: steps.config.outputs.ok == 'true'
+      - name: Sauvegarde
+        if: steps.config.outputs.ok == 'true'
+        run: |
+          printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          pnpm --filter @budget/scripts backup -- --out "$RUNNER_TEMP/backup"
+          rm -f "$RUNNER_TEMP/sa.json"
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - uses: actions/upload-artifact@v7
+        if: steps.config.outputs.ok == 'true'
+        with:
+          name: sauvegarde-hebdo-${{ github.run_id }}
+          path: ${{ runner.temp }}/backup
+          retention-days: 90

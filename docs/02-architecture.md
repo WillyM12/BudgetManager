@@ -44,7 +44,7 @@ BudgetManager/
 ├── apps/web/              Application PWA (React)
 ├── packages/core/         Règles de calcul, modèle, migrations (TypeScript pur)
 ├── workers/bank-sync/     Cloudflare Worker de synchronisation bancaire
-├── firebase/              firestore.rules, firestore.indexes.json, firebase.json
+├── firebase/              firestore.rules, firestore.indexes.json et leurs tests (firebase.json à la racine)
 ├── scripts/               Migrations, sauvegarde et restauration, import de l'Excel
 ├── docs/                  Analyse, spécification, architecture, décisions (ADR)
 └── .github/workflows/     Intégration et livraison continues
@@ -89,9 +89,9 @@ Les règles sont testées automatiquement avec l'émulateur.
 
 | | Prévisualisation | Recette | Production |
 |---|---|---|---|
-| Projet Firebase | `budgetmanager-dev` | `budgetmanager-dev` | `budgetmanager-prod` |
+| Projet Firebase | `budgetmanager-dev-…` | `budgetmanager-dev-…` | `budgetmanager-prod-…` |
 | Données | Fictives | Fictives (jeu de démonstration) | **Réelles** |
-| Hébergement | Canal temporaire, une adresse par pull request (7 jours) | Site principal du projet de dev | Site de production |
+| Hébergement | Canal `preview` partagé par les pull requests (30 jours) | Site principal du projet de dev | Site de production |
 | Worker | Aucun (opérations simulées) | `bank-sync-dev` (banque bac à sable) | `bank-sync` |
 | Déclencheur | Ouverture ou mise à jour d'une pull request | Fusion sur `main` | **Publication d'une version** (décision manuelle) |
 

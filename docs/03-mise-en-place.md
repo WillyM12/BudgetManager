@@ -102,7 +102,7 @@ Pour **production** uniquement :
 ## 6. Vérification
 
 1. Relancer la CI d'une pull request ouverte (**Re-run all jobs**). La prévisualisation publie une adresse dans la pull request.
-2. Autoriser son domaine dans Firebase (§2, étape 6), puis s'y connecter avec Google. L'écran « Bonjour … » doit s'afficher.
+2. Autoriser son domaine dans Firebase (§2, étape 7), puis s'y connecter avec Google. L'écran « Bonjour … » doit s'afficher.
 3. Après la fusion sur `main` : la recette est disponible sur `https://<projet-recette>.web.app`.
 4. Release-please ouvre une pull request « chore(main): release 0.1.0 ». La fusionner déploie la **production**, sur `https://<projet-prod>.web.app`, après une sauvegarde.
 5. Sur chaque téléphone, ouvrir l'adresse de production, puis l'installer :

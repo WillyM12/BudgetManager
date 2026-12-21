@@ -1,5 +1,7 @@
 pnpm-lock.yaml
+# Fichiers générés par release-please, dans son propre format
 CHANGELOG.md
+.release-please-manifest.json
 dist
 coverage
 docs

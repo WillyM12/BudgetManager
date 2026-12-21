@@ -1,0 +1,33 @@
+# Dépendances et builds
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Environnement et secrets
+.env
+.env.*
+!.env.example
+!.env.development
+*.pem
+service-account*.json
+.dev.vars
+
+# Firebase / Cloudflare
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.wrangler/
+
+# Tests
+playwright-report/
+test-results/
+
+# Éditeurs et système
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.claude/settings.local.json

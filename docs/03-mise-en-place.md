@@ -48,7 +48,10 @@ Firebase ajoute souvent un suffixe à l'identifiant (par exemple `budgetmanager-
    * nom `BudgetManager`, sans Firebase Hosting à cette étape ;
    * noter `apiKey`, `authDomain`, `projectId` et `appId`. Ces valeurs ne sont pas secrètes.
 5. **Hosting → Commencer** : passer les étapes d'installation, la CI s'en charge.
-6. **Recette uniquement, après la première prévisualisation** (§6) : **Authentication → Paramètres → Domaines autorisés → Ajouter un domaine**, avec le domaine de l'adresse de prévisualisation (`<projet-recette>--preview-xxxx.web.app`). Sans cela, la connexion Google y est refusée. Toutes les pull requests partagent cette adresse ; elle ne change que si aucune prévisualisation n'a été publiée pendant 30 jours.
+6. **Connexion depuis le domaine de l'appli.** Safari, et Chrome sur mobile, cloisonnent le stockage par site : si la fenêtre de connexion Google s'ouvre sur `<projet>.firebaseapp.com`, elle ne retrouve pas son état (« missing initial state »). On la sert donc depuis `<projet>.web.app`, où Firebase Hosting fournit `/__/auth/handler` :
+   * console Google Cloud du projet, **API et services → Identifiants**, client OAuth « Web client (auto created by Google Service) » ;
+   * dans *URI de redirection autorisés*, ajouter `https://<projet>.web.app/__/auth/handler`.
+7. **Recette uniquement, après la première prévisualisation** (§6) : **Authentication → Paramètres → Domaines autorisés → Ajouter un domaine**, avec le domaine de l'adresse de prévisualisation (`<projet-recette>--preview-xxxx.web.app`). Sans cela, la connexion Google y est refusée. Toutes les pull requests partagent cette adresse ; elle ne change que si aucune prévisualisation n'a été publiée pendant 30 jours.
 
 ## 3. Google Cloud : compte de service pour la CI
 
@@ -87,7 +90,7 @@ Pour **chacun**, avec les valeurs de son projet Firebase :
 |---|---|---|
 | Variable | `FIREBASE_PROJECT_ID` | identifiant du projet |
 | Variable | `FIREBASE_API_KEY` | `apiKey` |
-| Variable | `FIREBASE_AUTH_DOMAIN` | `authDomain` |
+| Variable | `FIREBASE_AUTH_DOMAIN` | `<projet>.web.app` (et non `authDomain`, voir §2, étape 6) |
 | Variable | `FIREBASE_APP_ID` | `appId` |
 | Secret | `FIREBASE_SERVICE_ACCOUNT` | contenu complet du fichier JSON de l'étape 3 |
 
@@ -99,12 +102,21 @@ Pour **production** uniquement :
 ## 6. Vérification
 
 1. Relancer la CI d'une pull request ouverte (**Re-run all jobs**). La prévisualisation publie une adresse dans la pull request.
-2. Autoriser son domaine dans Firebase (§2, étape 6), puis s'y connecter avec Google. L'écran « Bonjour … » doit s'afficher.
+2. Autoriser son domaine dans Firebase (§2, étape 7), puis s'y connecter avec Google. L'écran « Bonjour … » doit s'afficher.
 3. Après la fusion sur `main` : la recette est disponible sur `https://<projet-recette>.web.app`.
 4. Release-please ouvre une pull request « chore(main): release 0.1.0 ». La fusionner déploie la **production**, sur `https://<projet-prod>.web.app`, après une sauvegarde.
 5. Sur chaque téléphone, ouvrir l'adresse de production, puis l'installer :
    * Android (Chrome) : menu, puis *Installer l'application* ;
    * iPhone (Safari) : bouton Partager, puis *Sur l'écran d'accueil*.
+
+## Redéployer une version
+
+Après un changement de variable d'environnement, ou pour revenir à une version précédente : onglet **Actions → Redéploiement → Run workflow**, depuis `main`.
+
+* *Environnement* : production ou recette.
+* *Version* : une version publiée (`vX.Y.Z`) ; vide, la dernière.
+
+Le déploiement est le même qu'à une publication : sauvegarde (en production), migrations, règles et appli, test de fumée. Revenir à une version plus ancienne que les données échoue aux migrations, sans rien modifier : restaurer alors la sauvegarde.
 
 ## Reprise initiale des données
 

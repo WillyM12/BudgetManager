@@ -9,7 +9,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "migrate": "node src/migrate.ts",
-    "reprise": "node src/reprise.ts"
+    "reprise": "node src/reprise.ts",
+    "demo": "node src/demo.ts"
   },
   "dependencies": {
     "@budget/core": "workspace:*",

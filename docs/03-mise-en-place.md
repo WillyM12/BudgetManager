@@ -118,6 +118,19 @@ Après un changement de variable d'environnement, ou pour revenir à une version
 
 Le déploiement est le même qu'à une publication : sauvegarde (en production), migrations, règles et appli, test de fumée. Revenir à une version plus ancienne que les données échoue aux migrations, sans rien modifier : restaurer alors la sauvegarde.
 
+## Données de démonstration (recette)
+
+Pour essayer l'appli en recette sans vraies données :
+
+1. Connecte-toi une fois à la recette et crée ton foyer, seul.
+2. Lance le script avec l'identifiant (uid) de ton compte, visible dans la console Firebase, rubrique Authentication :
+
+   ```sh
+   FIREBASE_PROJECT_ID=<projet-recette> pnpm --filter @budget/scripts demo --membre <uid> --confirm <projet-recette>
+   ```
+
+Un conjoint fictif rejoint le foyer. Le script ajoute aussi six mois de paramètres, de charges et de salaires, tous fictifs. Il peut être rejoué : les données de démonstration sont remplacées et le reste du foyer est conservé. Il refuse de tourner sur la production, ou sur un foyer qui a déjà un vrai conjoint.
+
 ## Reprise initiale des données
 
 À faire une seule fois, après la première mise en production, quand les deux conjoints ont rejoint le foyer dans l'appli.

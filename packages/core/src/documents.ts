@@ -13,6 +13,7 @@ import type {
   MemberSettings,
   Periodicity,
 } from './model.ts';
+import { HOUSE_PAYMENT_KINDS, type HousePayment, type HousePaymentKind } from './house.ts';
 import { isMonthKey, type MonthKey } from './month.ts';
 
 export type DocData = Record<string, unknown>;
@@ -148,6 +149,29 @@ export function incomeToDoc(income: Income): DocData {
   return { ...income };
 }
 
+export function housePaymentFromDoc(id: string, data: DocData): HousePayment {
+  const kind = str(data, 'kind') as HousePaymentKind;
+  if (!HOUSE_PAYMENT_KINDS.includes(kind)) throw new Error(`Type de paiement inconnu : ${kind}`);
+  const raw = typeof data.amounts === 'object' && data.amounts !== null ? data.amounts : {};
+  const amounts: Record<string, number> = {};
+  for (const [member, amount] of Object.entries(raw as DocData)) {
+    if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+      throw new Error(`Montant invalide pour ${member}`);
+    }
+    amounts[member] = amount;
+  }
+  return { id, kind, month: month(data, 'month'), label: str(data, 'label'), amounts };
+}
+
+export function housePaymentToDoc(payment: HousePayment): DocData {
+  return {
+    kind: payment.kind,
+    month: payment.month,
+    label: payment.label,
+    amounts: { ...payment.amounts },
+  };
+}
+
 export function categoryToDoc(category: Category): DocData {
   return { name: category.name, order: category.order, archived: category.archived };
 }
@@ -159,6 +183,7 @@ export const COLLECTIONS = {
   incomes: 'incomes',
   categories: 'categories',
   charges: 'charges',
+  housePayments: 'housePayments',
 } as const;
 
 /** Identifiants des documents datés ou mensuels. */

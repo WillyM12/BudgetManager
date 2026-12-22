@@ -13,7 +13,11 @@ export interface MemberMonthInput {
   readonly id: string;
   /** Salaire versé `S_p`, après retenues. */
   readonly salary: number;
-  /** Net imposable `I_p`, pour la compensation d'impôt. */
+  /**
+   * Base de l'impôt prélevé à la source `I_p` (fiche de paie), pour la compensation
+   * d'impôt. En général le net imposable ; plus élevée pendant un congé indemnisé,
+   * les indemnités journalières étant aussi imposées.
+   */
   readonly taxableIncome: number;
   /** Nombre de tickets restaurant reçus `n_p` (0 sans TR). */
   readonly mealVoucherCount: number;

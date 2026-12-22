@@ -27,7 +27,7 @@ Il sert à un couple marié, en séparation de biens, propriétaire d'une maison
 |---|---|
 | Mois budgétaire M | Mois financé. Le salaire versé en M−1 finance le budget de M. |
 | Salaire versé | Montant réellement versé sur le compte, après retenues : impôt à la source, part salariale des tickets restaurant, mutuelle. |
-| Net imposable | Montant figurant sur la fiche de paie, servant à la compensation d'impôt. |
+| Base de l'impôt prélevé | Base du prélèvement à la source, sur la fiche de paie (ligne « Impôt sur le revenu prélevé à la source », colonne Base). En général égale au net imposable ; plus élevée pendant un congé indemnisé (maternité, paternité, maladie), les indemnités journalières étant imposées. Sert à la compensation d'impôt. |
 | Tickets restaurant (TR) | Titres reçus dans le mois : nombre × valeur faciale. Ils servent aux charges communes. |
 | Revenu du mois | Salaire versé + valeur faciale des TR. |
 | Charge commune | Dépense du foyer, payée depuis le compte joint ou directement par l'un des conjoints. Exemple : une mutuelle famille, qui couvre les deux conjoints, prélevée sur le salaire de l'un ; elle est répartie au prorata, et l'autre rembourse sa part via son virement. |
@@ -41,7 +41,7 @@ Il sert à un couple marié, en séparation de biens, propriétaire d'une maison
 ### 4.1 Données d'entrée d'un mois M
 
 * Pour chaque conjoint *p* :
-  * salaire versé `S_p`, net imposable `I_p`, nombre de TR `n_p` ;
+  * salaire versé `S_p`, base de l'impôt prélevé `I_p`, nombre de TR `n_p` ;
   * paramètres : valeur d'un TR `v_p`, part employeur `e_p` (affichage uniquement) et taux individualisé `τ_p`.
 * Pour le foyer : taux du prélèvement à la source `τ_f`.
 * Charges actives en M (voir 5.2) :
@@ -138,7 +138,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
 
 ### 5.3 Revenus (saisie mensuelle)
 
-* Chaque mois et pour chaque conjoint : salaire versé, net imposable et nombre de TR reçus. Le salaire versé en M−1 sert au budget de M.
+* Chaque mois et pour chaque conjoint : salaire versé, base de l'impôt prélevé et nombre de TR reçus. Le salaire versé en M−1 sert au budget de M.
 * Les TR sont **facultatifs et indépendants du fournisseur** : un conjoint peut en avoir ou non, et en changer. Sans TR, les champs correspondants disparaissent.
 * En fin de mois, chaque conjoint qui a des TR saisit le **solde de sa carte**. On en déduit les TR utilisés : `solde précédent + reçus − solde de fin`. Ils sont comptés comme dépense de courses payée directement, et le solde restant est reporté.
 * Il n'y a pas de connexion directe aux émetteurs de TR : pas d'API officielle, et des accès non officiels fragiles.
@@ -188,7 +188,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
 |---|---|
 | Foyer | id, membres[2], taux foyer (versions datées) |
 | Membre | id, prénom, couleur, valeur TR, part employeur, taux individualisé (versions datées) |
-| RevenuMensuel | mois, membre, salaire versé, net imposable, nombre de TR |
+| RevenuMensuel | mois, membre, salaire versé, base de l'impôt prélevé, nombre de TR |
 | Catégorie | id, nom, ordre, archivée |
 | Charge | id, libellé, rattachement (commun, A, B), payeur, catégorie, périodicité, versions[{depuis, jusqu'à, montant}], motif bancaire |
 | ParamètresFoyer | mensualité emprunt, épargne commune (versions datées) |

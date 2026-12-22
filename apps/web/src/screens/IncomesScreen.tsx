@@ -20,6 +20,8 @@ import { useMonth } from '../app/MonthContext';
 import { TextField } from '../app/TextField';
 import { useRepository } from '../app/RepositoryContext';
 import ui from '../app/ui.module.css';
+import { Avatar, IconBadge, MemberSplit } from '../app/Visuals';
+import visuals from '../app/Visuals.module.css';
 
 export function IncomesScreen() {
   const { month } = useMonth();
@@ -33,11 +35,37 @@ export function IncomesScreen() {
       ? [...budget.result.members].sort((a, b) => b.income - a.income)[0]?.id
       : undefined;
 
+  const taxHintId = useId();
+
   return (
     <Layout title="Revenus" kicker="Saisie du mois" withMonth>
-      <p className={ui.sub}>
-        Le salaire versé en {formatMonth(salaryMonth)} finance le budget de {formatMonth(month)}.
-      </p>
+      <section className={ui.card} aria-labelledby="revenus-foyer">
+        <div className={ui.row}>
+          <h2 id="revenus-foyer" className={ui.label}>
+            Revenus du foyer
+          </h2>
+          {budget.status === 'ready' && (
+            <span className={`${ui.sub} ${ui.amount}`}>
+              {formatEuro(budget.result.members.reduce((sum, m) => sum + m.income, 0))}
+            </span>
+          )}
+        </div>
+        {budget.status === 'ready' && (
+          <MemberSplit members={members} values={budget.result.members.map((m) => m.income)} />
+        )}
+        <p className={ui.sub}>
+          Le salaire versé en {formatMonth(salaryMonth)} finance le budget de {formatMonth(month)}.
+          Les charges communes et l’épargne se partagent au prorata de ces revenus.
+        </p>
+      </section>
+      <div className={ui.alert} style={{ alignItems: 'flex-start' }}>
+        <IconBadge name="info" color="var(--color-accent)" background="var(--color-accent-tint)" />
+        <p id={taxHintId} className={ui.sub}>
+          Base de l’impôt : sur la fiche de paie, ligne « Impôt sur le revenu prélevé à la source »,
+          colonne Base. En général le net imposable, sauf pendant un congé indemnisé (maternité,
+          paternité, maladie).
+        </p>
+      </div>
       {members.map((member) => (
         <IncomeForm
           key={`${member.id}-${salaryMonth}`}
@@ -45,6 +73,7 @@ export function IncomesScreen() {
           budgetMonth={month}
           salaryMonth={salaryMonth}
           highest={highest === member.id}
+          taxHintId={taxHintId}
         />
       ))}
     </Layout>
@@ -56,11 +85,13 @@ function IncomeForm({
   budgetMonth,
   salaryMonth,
   highest,
+  taxHintId,
 }: {
   member: MemberView;
   budgetMonth: MonthKey;
   salaryMonth: MonthKey;
   highest: boolean;
+  taxHintId: string;
 }) {
   const repository = useRepository();
   const { household, data } = useHousehold();
@@ -76,7 +107,6 @@ function IncomeForm({
   const initial = (value: number | undefined) => (value === undefined ? '' : toInputValue(value));
   const [salary, setSalary] = useState(initial(entered?.salary));
   const [taxable, setTaxable] = useState(initial(entered?.taxableIncome));
-  const taxHintId = useId();
   const [count, setCount] = useState(
     entered?.mealVoucherCount ? String(entered.mealVoucherCount) : '',
   );
@@ -154,7 +184,10 @@ function IncomeForm({
       aria-label={`Revenus de ${member.name}`}
     >
       <div className={ui.row}>
-        <h2 style={{ margin: 0, fontSize: 18, color: member.color }}>{member.name}</h2>
+        <span className={visuals.memberRow}>
+          <Avatar member={member} size={32} />
+          <h2 style={{ margin: 0, fontSize: 18 }}>{member.name}</h2>
+        </span>
         {highest && <span className={ui.badge}>Plus haut revenu</span>}
       </div>
       {!entered && (
@@ -166,11 +199,6 @@ function IncomeForm({
         {field('salary', 'Salaire versé (€)', salary, setSalary)}
         {field('taxable', 'Base de l’impôt prélevé (€)', taxable, setTaxable, 'decimal', taxHintId)}
       </div>
-      <p id={taxHintId} className={ui.sub} style={{ margin: 0 }}>
-        Base de l’impôt : sur la fiche de paie, ligne « Impôt sur le revenu prélevé à la source »,
-        colonne Base. En général le net imposable, sauf pendant un congé indemnisé (maternité,
-        paternité, maladie).
-      </p>
 
       {voucherValue > 0 && (
         <>
@@ -189,14 +217,22 @@ function IncomeForm({
               <span className={ui.amount}>{formatEuro(received)}</span>
             </div>
             {settings && settings.mealVoucherEmployerShare > 0 && (
-              <div className={`${ui.row} ${ui.sub}`}>
-                <span>
-                  dont part employeur ({formatPercent(settings.mealVoucherEmployerShare)})
-                </span>
-                <span className={ui.amount}>
-                  {formatEuro(received * settings.mealVoucherEmployerShare)}
-                </span>
-              </div>
+              <>
+                <div className={`${ui.row} ${ui.sub}`}>
+                  <span>
+                    dont part employeur ({formatPercent(settings.mealVoucherEmployerShare)})
+                  </span>
+                  <span className={ui.amount}>
+                    {formatEuro(received * settings.mealVoucherEmployerShare)}
+                  </span>
+                </div>
+                <div className={`${ui.row} ${ui.sub}`}>
+                  <span>dont votre part, déjà retenue sur le salaire versé</span>
+                  <span className={ui.amount}>
+                    {formatEuro(received * (1 - settings.mealVoucherEmployerShare))}
+                  </span>
+                </div>
+              </>
             )}
             <div className={ui.row} style={{ fontWeight: 700 }}>
               <span>Revenu du mois</span>

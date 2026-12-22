@@ -314,8 +314,8 @@
 
 .alert {
   display: flex;
-  gap: 10px;
-  align-items: flex-start;
+  gap: 12px;
+  align-items: center;
 }
 
 .alert p {

@@ -69,7 +69,8 @@ describe('accueil', () => {
     expect(within(virements).getByText(euro('Paiements directs −40,00 €'))).toBeVisible();
 
     const reste = screen.getByRole('region', { name: 'Reste à vivre' });
-    expect(within(reste).getAllByText(euro('820,00 €'))).toHaveLength(2);
+    expect(within(reste).getByText(euro('820,00 €'))).toBeVisible();
+    expect(within(reste).getByText('Pour chacun de vous deux, après charges perso')).toBeVisible();
     expect(screen.getByText('Rien à signaler pour ce mois.')).toBeVisible();
   });
 

@@ -93,6 +93,7 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ env.FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ env.FIREBASE_APP_ID }}
           VITE_ENV_LABEL: ${{ inputs.environment != 'production' && 'Recette' || '' }}
+          VITE_BANK_SYNC_URL: ${{ vars.BANK_SYNC_URL }}
 
       # 4. Règles et index, puis appli
       - name: Déployer règles, index et hébergement
@@ -102,7 +103,36 @@ jobs:
           --project "$FIREBASE_PROJECT_ID" --only firestore,hosting
           --message "${{ inputs.ref || github.sha }}" --non-interactive
 
-      # 5. Test de fumée : l'appli répond et sert la bonne version
+      # 5. Service de synchronisation bancaire, s'il est configuré pour l'environnement.
+      #    Configuration et secrets passent par un fichier temporaire, jamais par la ligne de commande.
+      - name: Service de synchronisation bancaire
+        if: steps.config.outputs.ok == 'true' && vars.EB_APP_ID != ''
+        working-directory: workers/bank-sync
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER_NAME: ${{ inputs.environment == 'production' && 'bank-sync' || 'bank-sync-dev' }}
+          EB_APP_ID: ${{ vars.EB_APP_ID }}
+          EB_ASPSP_NAME: ${{ vars.EB_ASPSP_NAME }}
+          EB_ASPSP_COUNTRY: ${{ vars.EB_ASPSP_COUNTRY }}
+          EB_PRIVATE_KEY: ${{ secrets.EB_PRIVATE_KEY }}
+          BANK_SYNC_SERVICE_ACCOUNT: ${{ secrets.BANK_SYNC_SERVICE_ACCOUNT }}
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID EB_ASPSP_NAME EB_ASPSP_COUNTRY EB_PRIVATE_KEY BANK_SYNC_SERVICE_ACCOUNT; do
+            if [ -z "${!v}" ]; then echo "::error::$v manquant pour $TARGET (voir docs/03-mise-en-place.md)."; exit 1; fi
+          done
+          umask 077
+          node -e '
+            const e = process.env;
+            console.log(JSON.stringify({
+              EB_APP_ID: e.EB_APP_ID, EB_ASPSP_NAME: e.EB_ASPSP_NAME, EB_ASPSP_COUNTRY: e.EB_ASPSP_COUNTRY,
+              EB_PRIVATE_KEY: e.EB_PRIVATE_KEY, FIREBASE_SERVICE_ACCOUNT: e.BANK_SYNC_SERVICE_ACCOUNT,
+              FIREBASE_PROJECT_ID: e.FIREBASE_PROJECT_ID, APP_URL: `https://${e.FIREBASE_PROJECT_ID}.web.app`,
+            }));' > "$RUNNER_TEMP/worker-secrets.json"
+          pnpm exec wrangler deploy --name "$WORKER_NAME"
+          pnpm exec wrangler secret bulk "$RUNNER_TEMP/worker-secrets.json" --name "$WORKER_NAME"
+
+      # 6. Test de fumée : l'appli répond et sert la bonne version
       - name: Test de fumée
         if: steps.config.outputs.ok == 'true'
         run: |
@@ -113,4 +143,4 @@ jobs:
 
       - name: Nettoyage
         if: always()
-        run: rm -f "$RUNNER_TEMP/sa.json"
+        run: rm -f "$RUNNER_TEMP/sa.json" "$RUNNER_TEMP/worker-secrets.json"

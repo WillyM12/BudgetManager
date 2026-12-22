@@ -3,6 +3,7 @@ packages:
   - packages/*
   - firebase
   - scripts
+  - workers/*
 
 # Scripts d'installation inutiles ici (télémétrie, binaires optionnels)
 ignoredBuiltDependencies:

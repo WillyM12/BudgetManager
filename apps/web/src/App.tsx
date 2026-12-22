@@ -11,6 +11,7 @@ import { HomeScreen } from './screens/HomeScreen';
 import { HousePaymentScreen, HouseScreen } from './screens/HouseScreen';
 import { IncomesScreen } from './screens/IncomesScreen';
 import { Onboarding } from './screens/Onboarding';
+import { OperationsScreen } from './screens/OperationsScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SignIn } from './screens/SignIn';
 
@@ -55,13 +56,15 @@ function HouseholdGate({ uid, defaultName }: { uid: string; defaultName: string 
 
 function Routes({ uid }: { uid: string }) {
   const { path, params, navigate } = useRouter();
-  const known = /^\/(charges(\/[\w-]+)?|maison(\/[\w-]+)?|revenus|detail|reglages)?$/.test(path);
+  const known =
+    /^\/(operations|charges(\/[\w-]+)?|maison(\/[\w-]+)?|revenus|detail|reglages)?$/.test(path);
 
   // Lien d'invitation ouvert par un membre déjà installé, ou adresse inconnue : accueil.
   useEffect(() => {
     if (params.has('invitation') || !known) navigate('/', { replace: true });
   }, [params, known, navigate]);
 
+  if (path === '/operations') return <OperationsScreen />;
   if (path === '/charges') return <ChargesScreen />;
   if (path === '/charges/nouvelle') return <ChargeFormScreen chargeId={null} />;
   if (path.startsWith('/charges/'))

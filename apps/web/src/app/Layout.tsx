@@ -8,6 +8,11 @@ import ui from './ui.module.css';
 
 const TABS = [
   { to: '/', label: 'Accueil', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z' },
+  {
+    to: '/operations',
+    label: 'Opérations',
+    icon: 'M3 7h18M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 11h18M7 15h3',
+  },
   { to: '/charges', label: 'Charges', icon: 'M4 6h16M4 12h16M4 18h10' },
   {
     to: '/revenus',

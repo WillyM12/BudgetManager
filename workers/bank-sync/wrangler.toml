@@ -1,0 +1,11 @@
+# Service de synchronisation bancaire (docs/02-architecture.md §5).
+# Nom, variables et secrets sont fournis au déploiement, par environnement :
+# voir .github/workflows/deploy.yml et docs/03-mise-en-place.md.
+name = "bank-sync"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# 7 h, 12 h, 17 h et 21 h, heure de Paris en hiver (UTC+1).
+[triggers]
+crons = ["0 6,11,16,20 * * *"]

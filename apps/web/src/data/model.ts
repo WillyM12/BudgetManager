@@ -3,6 +3,8 @@
  * Les types métier viennent de @budget/core ; ce fichier ajoute le foyer.
  */
 import type {
+  BankConnection,
+  BankTransaction,
   Category,
   Charge,
   Dated,
@@ -32,6 +34,10 @@ export interface HouseholdData {
   readonly charges: readonly Charge[];
   readonly incomes: readonly Income[];
   readonly housePayments: readonly HousePayment[];
+  /** Opérations du compte joint, écrites par la synchronisation bancaire. */
+  readonly transactions: readonly BankTransaction[];
+  /** Connexion au compte joint : au plus une. */
+  readonly bankConnections: readonly BankConnection[];
 }
 
 export const EMPTY_DATA: HouseholdData = {
@@ -41,7 +47,17 @@ export const EMPTY_DATA: HouseholdData = {
   charges: [],
   incomes: [],
   housePayments: [],
+  transactions: [],
+  bankConnections: [],
 };
+
+/** Service de synchronisation bancaire (workers/bank-sync). */
+export interface BankApi {
+  /** Adresse de la banque où autoriser l'accès au compte joint. */
+  connect(hid: string): Promise<string>;
+  /** Synchronisation immédiate (« Actualiser »). */
+  refresh(hid: string): Promise<void>;
+}
 
 export interface Invitation {
   readonly code: string;
@@ -87,4 +103,6 @@ export interface Repository {
   deleteHousePayment(hid: string, paymentId: string): Promise<void>;
   /** Identifiant d'un nouveau document (généré hors ligne). */
   newId(): string;
+  /** Synchronisation bancaire ; absente dans un environnement sans service (prévisualisation). */
+  readonly bank: BankApi | null;
 }

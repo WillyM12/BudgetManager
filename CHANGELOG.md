@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.0](https://github.com/WillyM12/BudgetManager/compare/v0.2.1...v0.3.0) (2026-12-22)
+
+
+### Nouveautés
+
+* **web:** répartition des revenus du mois dans l'écran Charges ([0649547](https://github.com/WillyM12/BudgetManager/commit/0649547857575152d424422058f746f742874982))
+* **web:** répartition des revenus du mois dans l'écran Charges ([f41dc38](https://github.com/WillyM12/BudgetManager/commit/f41dc380d7b31bec48a14de1db41c6008af21f6e))
+
+
+### Corrections
+
+* **web:** plus de second foyer créé par erreur à la connexion ([e0553ab](https://github.com/WillyM12/BudgetManager/commit/e0553abba9541feaa08efcf21c524eea9e9ccf90))
+* **web:** plus de second foyer créé par erreur à la connexion ([ea1ee09](https://github.com/WillyM12/BudgetManager/commit/ea1ee0922525479567b76a22542cfa9028b9d1bd))
+* **web:** saisir la base de l'impôt prélevé plutôt que le net imposable ([e500a3f](https://github.com/WillyM12/BudgetManager/commit/e500a3f132ce99c03819a19f746eb2ebd81af72d))
+* **web:** saisir la base de l'impôt prélevé plutôt que le net imposable ([68de515](https://github.com/WillyM12/BudgetManager/commit/68de515ba90f3fad0e9e4e966e99b734aa36e5b3))
+
 ## [0.2.1](https://github.com/WillyM12/BudgetManager/compare/v0.2.0...v0.2.1) (2026-12-21)
 
 

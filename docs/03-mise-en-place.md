@@ -129,7 +129,7 @@ Pour essayer l'appli en recette sans vraies données :
    FIREBASE_PROJECT_ID=<projet-recette> pnpm --filter @budget/scripts demo --membre <uid> --confirm <projet-recette>
    ```
 
-Un conjoint fictif rejoint le foyer. Le script ajoute aussi six mois de paramètres, de charges et de salaires, tous fictifs. Il peut être rejoué : les données de démonstration sont remplacées et le reste du foyer est conservé. Il refuse de tourner sur la production, ou sur un foyer qui a déjà un vrai conjoint.
+Un conjoint fictif rejoint le foyer. Le script ajoute aussi six mois de paramètres, de charges et de salaires, ainsi que des paiements maison (apport, mensualités, travaux). Tout est fictif. Il peut être rejoué : les données de démonstration sont remplacées et le reste du foyer est conservé. Il refuse de tourner sur la production, ou sur un foyer qui a déjà un vrai conjoint.
 
 ## Reprise initiale des données
 

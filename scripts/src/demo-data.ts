@@ -9,12 +9,14 @@ import {
   COLLECTIONS,
   docIds,
   householdSettingsToDoc,
+  housePaymentToDoc,
   incomeToDoc,
   memberSettingsToDoc,
   type Category,
   type Charge,
   type ChargeVersion,
   type DocData,
+  type HousePayment,
   type Income,
   type MonthKey,
   type Periodicity,
@@ -137,6 +139,39 @@ export function planDemo(memberId: string, existing: readonly Category[]): DemoP
   ];
   for (const c of charges) {
     writes.push({ collection: COLLECTIONS.charges, id: c.id, data: chargeToDoc(c) });
+  }
+
+  // Maison : apport, mensualités d'avant l'appli (juin n'est pas calculable,
+  // faute de salaire de mai), travaux dont une partie depuis le compte joint.
+  const house = (
+    id: string,
+    kind: HousePayment['kind'],
+    month: MonthKey,
+    label: string,
+    mine: number,
+    partner: number,
+  ): HousePayment => ({
+    id: `demo-maison-${id}`,
+    kind,
+    month,
+    label,
+    amounts: { [memberId]: mine, [partnerId]: partner },
+  });
+  const housePayments: HousePayment[] = [
+    house('apport', 'downPayment', '2025-03', 'Apport', 15000, 5000),
+    house('notaire', 'downPayment', '2025-03', 'Frais de notaire', 4000, 4000),
+    ...(['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'] as const).map((month) =>
+      house(`mensualite-${month}`, 'loan', month, 'Mensualité', 720, 480),
+    ),
+    house('cuisine', 'works', '2026-08', 'Cuisine', 2000, 1000),
+    house('peinture', 'works', '2026-10', 'Peinture (compte joint)', 300, 300),
+  ];
+  for (const payment of housePayments) {
+    writes.push({
+      collection: COLLECTIONS.housePayments,
+      id: payment.id,
+      data: housePaymentToDoc(payment),
+    });
   }
 
   // Salaires jusqu'en novembre : le budget de janvier montre des salaires estimés.

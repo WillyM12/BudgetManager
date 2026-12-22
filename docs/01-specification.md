@@ -176,6 +176,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
 
 * Paiements maison de trois types : **apport**, **mensualité** et **travaux**. Chaque paiement porte une date, un libellé, et les montants payés par chacun.
 * Les **mensualités sont générées automatiquement** chaque mois, avec la part de chacun issue du calcul 4.2. Une saisie manuelle sert de correction (mensualité différente, remboursement anticipé).
+  Elles ne sont pas enregistrées : chaque mois, du premier mois paramétré au mois en cours, la mensualité est recalculée à partir du budget. Un mois sans salaire saisi ni estimable n'a pas de mensualité calculée. Il est signalé et peut être saisi à la main.
 * Historique depuis l'achat : les paiements passés sont repris par le script d'import, avec la part de chacun.
 * **Solde de la dette** = Σ (part payée − 50 % du paiement) sur tous les paiements. Le sens est affiché (« B doit à A » ou l'inverse), avec la décomposition par type de paiement.
 * Rappel juridique affiché : en France, une reconnaissance de dette sur le logement familial peut être contestée, car elle peut relever de la contribution aux charges du mariage. L'application n'en tranche pas la validité.

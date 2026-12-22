@@ -1,5 +1,6 @@
 export * from './budget.ts';
 export * from './documents.ts';
+export * from './house.ts';
 export * from './meal-vouchers.ts';
 export * from './migrations.ts';
 export * from './model.ts';

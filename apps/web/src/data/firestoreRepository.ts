@@ -26,6 +26,8 @@ import {
   categoryToDoc,
   chargeFromDoc,
   chargeToDoc,
+  housePaymentFromDoc,
+  housePaymentToDoc,
   COLLECTIONS,
   docIds,
   householdSettingsFromDoc,
@@ -51,6 +53,9 @@ import {
 const INVITATION_DAYS = 7;
 
 /** Code d'invitation : 20 caractères aléatoires (environ 119 bits). */
+/** Collections écoutées par `watchData` : une par clé de HouseholdData. */
+const COLLECTION_COUNT = Object.keys(EMPTY_DATA).length;
+
 export function newInvitationCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
   const bytes = crypto.getRandomValues(new Uint8Array(20));
@@ -137,7 +142,7 @@ export function firestoreRepository(db: Firestore): Repository {
             const docs = snapshot.docs.map((d) => ({ id: d.id, data: d.data() }));
             data = { ...data, [key]: readAll(docs, read, warnInvalid(name)) };
             received.add(name);
-            if (received.size === 5) onChange(data);
+            if (received.size === COLLECTION_COUNT) onChange(data);
           },
           name,
         );
@@ -149,6 +154,7 @@ export function firestoreRepository(db: Firestore): Repository {
         listen('categories', categoryFromDoc),
         listen('charges', chargeFromDoc),
         listen('incomes', (_, d) => incomeFromDoc(d)),
+        listen('housePayments', housePaymentFromDoc),
       ];
       return () => {
         stops.forEach((stop) => {
@@ -250,6 +256,17 @@ export function firestoreRepository(db: Firestore): Repository {
 
     deleteCharge(hid, chargeId) {
       return deleteDoc(doc(sub(hid, COLLECTIONS.charges), chargeId));
+    },
+
+    saveHousePayment(hid, payment) {
+      return setDoc(
+        doc(sub(hid, COLLECTIONS.housePayments), payment.id),
+        housePaymentToDoc(payment),
+      );
+    },
+
+    deleteHousePayment(hid, paymentId) {
+      return deleteDoc(doc(sub(hid, COLLECTIONS.housePayments), paymentId));
     },
 
     newId() {

@@ -7,6 +7,7 @@ import type {
   Charge,
   Dated,
   HouseholdSettings,
+  HousePayment,
   Income,
   MemberSettings,
 } from '@budget/core';
@@ -30,6 +31,7 @@ export interface HouseholdData {
   readonly categories: readonly Category[];
   readonly charges: readonly Charge[];
   readonly incomes: readonly Income[];
+  readonly housePayments: readonly HousePayment[];
 }
 
 export const EMPTY_DATA: HouseholdData = {
@@ -38,6 +40,7 @@ export const EMPTY_DATA: HouseholdData = {
   categories: [],
   charges: [],
   incomes: [],
+  housePayments: [],
 };
 
 export interface Invitation {
@@ -80,6 +83,8 @@ export interface Repository {
   saveCategory(hid: string, category: Category): Promise<void>;
   saveCharge(hid: string, charge: Charge): Promise<void>;
   deleteCharge(hid: string, chargeId: string): Promise<void>;
+  saveHousePayment(hid: string, payment: HousePayment): Promise<void>;
+  deleteHousePayment(hid: string, paymentId: string): Promise<void>;
   /** Identifiant d'un nouveau document (généré hors ligne). */
   newId(): string;
 }

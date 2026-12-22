@@ -5,6 +5,8 @@ import {
   chargeToDoc,
   docIds,
   householdSettingsFromDoc,
+  housePaymentFromDoc,
+  housePaymentToDoc,
   householdSettingsToDoc,
   incomeFromDoc,
   incomeToDoc,
@@ -165,5 +167,25 @@ describe('readAll', () => {
     );
     expect(result.map((c) => c.id)).toEqual(['ok']);
     expect(onInvalid).toHaveBeenCalledWith('ko', expect.any(Error));
+  });
+});
+
+describe('paiements maison', () => {
+  it('font l’aller-retour et refusent les données invalides', () => {
+    const payment = {
+      id: 'p',
+      kind: 'works',
+      month: '2026-10',
+      label: 'Jardin',
+      amounts: { a: 300, b: 0 },
+    } as const;
+    expect(housePaymentFromDoc('p', housePaymentToDoc(payment))).toEqual(payment);
+    expect(
+      housePaymentFromDoc('p', { kind: 'loan', month: '2026-10', label: 'x' }).amounts,
+    ).toEqual({});
+    expect(() => housePaymentFromDoc('p', { ...payment, kind: 'cadeau' })).toThrow('Type');
+    expect(() => housePaymentFromDoc('p', { ...payment, amounts: { a: 'beaucoup' } })).toThrow(
+      'Montant',
+    );
   });
 });

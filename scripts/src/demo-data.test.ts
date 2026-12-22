@@ -3,6 +3,8 @@ import {
   chargeFromDoc,
   computeMonth,
   householdSettingsFromDoc,
+  houseLedger,
+  housePaymentFromDoc,
   incomeFromDoc,
   memberSettingsFromDoc,
   type MonthKey,
@@ -39,6 +41,26 @@ describe('données de démonstration', () => {
     const { assembly } = budget('2027-01');
     expect(assembly.incomes.map((s) => s.kind)).toEqual(['estimated', 'estimated']);
     expect(assembly.events.map((e) => e.charge.label)).toContain('Cantine');
+  });
+
+  it('remplissent la maison sans trou entre les mensualités saisies et calculées', () => {
+    const { plan } = budget('2026-12');
+    const of = (collection: string) => plan.writes.filter((w) => w.collection === collection);
+    const ledger = houseLedger(
+      {
+        memberIds: [ME, DEMO_PARTNER.id],
+        householdSettings: of('settings').map((w) => householdSettingsFromDoc(w.data)),
+        memberSettings: of('memberSettings').map((w) => memberSettingsFromDoc(w.data)),
+        charges: of('charges').map((w) => chargeFromDoc(w.id, w.data)),
+        incomes: of('incomes').map((w) => incomeFromDoc(w.data)),
+        housePayments: of('housePayments').map((w) => housePaymentFromDoc(w.id, w.data)),
+      },
+      '2026-12',
+    );
+    expect(ledger.uncomputed).toEqual([]);
+    const loans = ledger.entries.filter((e) => e.kind === 'loan').map((e) => e.month);
+    expect(new Set(loans).size).toBe(12);
+    expect(ledger.balance).toBeGreaterThan(0);
   });
 
   it('réutilisent les catégories existantes et ajoutent le conjoint fictif', () => {

@@ -6,6 +6,7 @@ import {
   formatMonth,
   isMonthKey,
   parseAmount,
+  splitCharge,
   toInputValue,
   type Charge,
   type ChargeVersion,
@@ -113,15 +114,33 @@ function ChargeForm({ charge }: { charge: Charge | undefined }) {
       next.last = 'Le nouveau montant commencerait après le dernier mois.';
     }
     if (!categoryId) next.category = 'Choisissez une catégorie.';
+
+    const ownerValue = owner === 'common' ? ('common' as const) : { memberId: owner };
+    const payerValue =
+      owner !== 'common' || payer === 'joint' ? ('joint' as const) : { memberId: payer };
+    // Ce qui ne se versionne pas : changé à partir de `from`, les mois passés restent.
+    const reshaped =
+      charge !== undefined &&
+      charge.periodicity !== 'once' &&
+      (periodicity !== charge.periodicity ||
+        JSON.stringify(ownerValue) !== JSON.stringify(charge.owner) ||
+        JSON.stringify(payerValue) !== JSON.stringify(charge.payer));
+    if (reshaped && periodicity !== charge.periodicity && parsedAmount === null) {
+      next.amount =
+        periodicity === 'yearly'
+          ? 'Indiquez le montant annuel à partir de ce mois.'
+          : 'Indiquez le montant mensuel à partir de ce mois.';
+    }
+    if (reshaped && span?.last !== undefined && isMonthKey(from) && from > span.last) {
+      next.from = 'La charge se termine avant ce mois.';
+    } else if (reshaped && last !== '' && isMonthKey(from) && last < from) {
+      next.last = 'Le dernier mois doit suivre le mois du changement.';
+    }
     setErrors(next);
     if (Object.keys(next).length > 0 || !isMonthKey(from)) return;
 
-    const base = {
-      label: label.trim(),
-      categoryId,
-      owner: owner === 'common' ? ('common' as const) : { memberId: owner },
-      payer: owner !== 'common' || payer === 'joint' ? ('joint' as const) : { memberId: payer },
-    };
+    const base = { label: label.trim(), categoryId, owner: ownerValue, payer: payerValue };
+    const lastMonth = last === '' ? null : (last as MonthKey);
 
     let result: Charge;
     if (!charge) {
@@ -137,10 +156,16 @@ function ChargeForm({ charge }: { charge: Charge | undefined }) {
         versions: [{ from, amount: parsedAmount ?? 0 }],
         ...base,
       };
+    } else if (reshaped) {
+      const { before, after } = splitCharge(charge, from, repository.newId());
+      if (before) repository.saveCharge(household.id, before).catch(console.error);
+      result = { ...after, ...base, periodicity };
+      if (parsedAmount !== null) result = changeChargeAmount(result, from, parsedAmount);
+      result = applyLastMonth(result, lastMonth);
     } else {
       result = { ...charge, ...base };
       if (parsedAmount !== null) result = changeChargeAmount(result, from, parsedAmount);
-      result = applyLastMonth(result, last === '' ? null : (last as MonthKey));
+      result = applyLastMonth(result, lastMonth);
     }
 
     repository.saveCharge(household.id, withBankPattern(result, bankPattern)).catch(console.error);
@@ -171,16 +196,19 @@ function ChargeForm({ charge }: { charge: Charge | undefined }) {
             error={errors.label}
           />
 
-          {editing ? (
-            <p className={ui.sub}>
-              {
-                {
-                  monthly: 'Charge mensuelle',
-                  yearly: 'Charge annuelle lissée sur 12 mois',
-                  once: 'Charge ponctuelle',
-                }[charge.periodicity]
-              }
-            </p>
+          {editing && charge.periodicity === 'once' ? (
+            <p className={ui.sub}>Charge ponctuelle</p>
+          ) : editing ? (
+            <Choice
+              legend="Périodicité"
+              options={[
+                { value: 'monthly', label: 'Mensuelle' },
+                { value: 'yearly', label: 'Annuelle' },
+              ]}
+              value={periodicity}
+              onChange={setPeriodicity}
+              hint={PERIODICITY_HINTS[periodicity]}
+            />
           ) : (
             <Choice
               legend="Périodicité"
@@ -218,7 +246,9 @@ function ChargeForm({ charge }: { charge: Charge | undefined }) {
             <TextField
               label={
                 editing && charge.periodicity !== 'once'
-                  ? 'Nouveau montant (€, facultatif)'
+                  ? periodicity !== charge.periodicity
+                    ? `Nouveau montant ${periodicity === 'yearly' ? 'annuel' : 'mensuel'} (€)`
+                    : 'Nouveau montant (€, facultatif)'
                   : periodicity === 'yearly'
                     ? 'Montant annuel (€)'
                     : 'Montant (€)'
@@ -237,7 +267,10 @@ function ChargeForm({ charge }: { charge: Charge | undefined }) {
             />
           </div>
           {editing && charge.periodicity !== 'once' && (
-            <p className={ui.sub}>Les mois précédents gardent leur montant.</p>
+            <p className={ui.sub}>
+              Montant, périodicité, « Charge de » et « Payée depuis » changent à partir de ce mois :
+              les mois précédents restent tels quels.
+            </p>
           )}
 
           {periodicity !== 'once' && (

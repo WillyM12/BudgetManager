@@ -61,6 +61,32 @@ export function changeChargeAmount(charge: Charge, from: MonthKey, amount: numbe
   return { ...charge, versions: [...kept, next] };
 }
 
+/**
+ * Coupe une charge récurrente au mois `from`, pour changer à partir de ce mois
+ * ce qui ne se versionne pas (qui la porte, qui la paie, sa périodicité) :
+ * `before` garde les mois précédents tels quels, `after` (identifiant `newId`)
+ * reprend les montants à partir de `from`. Si la charge commence au plus tôt en
+ * `from`, il n'y a rien à garder : `before` est absent et `after` la remplace.
+ */
+export function splitCharge(
+  charge: Charge,
+  from: MonthKey,
+  newId: string,
+): { before?: Charge; after: Charge } {
+  const span = chargeSpan(charge);
+  if (charge.periodicity === 'once' || !span || span.first >= from) return { after: charge };
+  if (span.last !== undefined && span.last < from) {
+    throw new Error('La charge est terminée avant ce mois.');
+  }
+  const versions = charge.versions
+    .filter((version) => version.to === undefined || version.to >= from)
+    .map((version) => (version.from < from ? { ...version, from } : version));
+  return {
+    before: endCharge(charge, addMonths(from, -1)),
+    after: { ...charge, id: newId, versions },
+  };
+}
+
 /** Termine une charge : `last` est le dernier mois payé. */
 export function endCharge(charge: Charge, last: MonthKey): Charge {
   const versions = charge.versions

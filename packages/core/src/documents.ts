@@ -40,12 +40,14 @@ function month(data: DocData, key: string): MonthKey {
 }
 
 export function householdSettingsFromDoc(data: DocData): Dated<HouseholdSettings> {
-  return {
+  const settings: Dated<HouseholdSettings> = {
     from: month(data, 'from'),
     householdTaxRate: num(data, 'householdTaxRate'),
     loanPayment: num(data, 'loanPayment'),
     commonSavings: num(data, 'commonSavings'),
   };
+  // Champ ajouté après coup : absent dans les anciens documents (taux du foyer).
+  return data.taxMode === 'individual' ? { ...settings, taxMode: 'individual' } : settings;
 }
 
 export function memberSettingsFromDoc(data: DocData): Dated<MemberSettings> {
@@ -126,6 +128,7 @@ export function householdSettingsToDoc(settings: Dated<HouseholdSettings>): DocD
   return {
     from: settings.from,
     householdTaxRate: settings.householdTaxRate,
+    ...(settings.taxMode === 'individual' ? { taxMode: 'individual' } : {}),
     loanPayment: settings.loanPayment,
     commonSavings: settings.commonSavings,
   };

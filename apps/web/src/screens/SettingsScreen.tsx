@@ -8,9 +8,11 @@ import {
   toInputValue,
   valueAt,
   type Category,
+  type TaxMode,
 } from '@budget/core';
 import { useState, type SyntheticEvent, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthContext';
+import { Choice } from '../app/Choice';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
@@ -176,6 +178,7 @@ function HouseholdSettingsForm() {
   const versions = [...data.householdSettings].sort((a, b) => (a.from < b.from ? 1 : -1));
   const now = valueAt(data.householdSettings, currentMonth) ?? versions.at(-1);
 
+  const [taxMode, setTaxMode] = useState<TaxMode>(now?.taxMode ?? 'household');
   const [rate, setRate] = useState(percentInput(now?.householdTaxRate));
   const [loan, setLoan] = useState(amountInput(now?.loanPayment));
   const [savings, setSavings] = useState(amountInput(now?.commonSavings));
@@ -186,7 +189,8 @@ function HouseholdSettingsForm() {
   function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
     const values = {
-      rate: parsePercent(rate),
+      // Taux individualisés : le taux du foyer ne sert pas, on garde le précédent.
+      rate: taxMode === 'individual' && rate.trim() === '' ? 0 : parsePercent(rate),
       loan: parseAmount(loan),
       savings: parseAmount(savings),
     };
@@ -203,6 +207,7 @@ function HouseholdSettingsForm() {
       .saveHouseholdSettings(household.id, {
         from,
         householdTaxRate: values.rate ?? 0,
+        ...(taxMode === 'individual' ? { taxMode } : {}),
         loanPayment: values.loan ?? 0,
         commonSavings: values.savings ?? 0,
       })
@@ -218,8 +223,24 @@ function HouseholdSettingsForm() {
         noValidate
         aria-label="Paramètres du foyer"
       >
+        <Choice
+          legend="Taux sur les fiches de paie"
+          options={[
+            { value: 'household', label: 'Taux du foyer' },
+            { value: 'individual', label: 'Taux individualisés' },
+          ]}
+          value={taxMode}
+          onChange={setTaxMode}
+          hint={
+            taxMode === 'household'
+              ? 'Les deux fiches de paie appliquent le taux du foyer (taux personnalisé) : celui dont le taux individualisé est plus élevé compense l’autre.'
+              : 'Chaque fiche de paie applique le taux individualisé de son titulaire : chacun paie déjà son propre impôt, sans compensation.'
+          }
+        />
         <div className={ui.inline}>
-          <Field label="Taux du foyer (%)" value={rate} onChange={setRate} error={errors.rate} />
+          {taxMode === 'household' && (
+            <Field label="Taux du foyer (%)" value={rate} onChange={setRate} error={errors.rate} />
+          )}
           <Field
             label="Mensualité d’emprunt (€)"
             value={loan}
@@ -254,8 +275,11 @@ function HouseholdSettingsForm() {
           </summary>
           {versions.map((v) => (
             <p key={v.from} className={ui.sub}>
-              Depuis {formatMonth(v.from)} : taux {formatPercent(v.householdTaxRate)}, emprunt{' '}
-              {formatEuro(v.loanPayment)}, épargne {formatEuro(v.commonSavings)}
+              Depuis {formatMonth(v.from)} :{' '}
+              {v.taxMode === 'individual'
+                ? 'taux individualisés'
+                : `taux du foyer ${formatPercent(v.householdTaxRate)}`}
+              , emprunt {formatEuro(v.loanPayment)}, épargne {formatEuro(v.commonSavings)}
             </p>
           ))}
         </details>

@@ -414,6 +414,65 @@ describe('charges', () => {
     ]);
   });
 
+  it('change qui porte et qui paie une charge à partir d’un mois, sans toucher au passé', async () => {
+    const { repository } = renderApp({
+      repository: referenceHousehold(),
+      path: '/charges/mutuelle',
+      user: camille,
+    });
+    // La mutuelle familiale, payée par Dominique, devient celle de Camille seul.
+    await userEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Charge de' })).getByRole('radio', {
+        name: 'Camille',
+      }),
+    );
+    await userEvent.type(screen.getByLabelText('Nouveau montant (€, facultatif)'), '25');
+    const from = screen.getByLabelText('À partir de');
+    await userEvent.clear(from);
+    await userEvent.type(from, '2027-03');
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la charge' }));
+
+    const charges = repository.data.get(HID)?.charges.filter((c) => c.label === 'Mutuelle famille');
+    expect(charges).toEqual([
+      expect.objectContaining({
+        id: 'mutuelle',
+        owner: 'common',
+        payer: { memberId: UID_B },
+        versions: [{ from: '2026-01', to: '2027-02', amount: 40 }],
+      }),
+      expect.objectContaining({
+        owner: { memberId: UID_A },
+        payer: 'joint',
+        versions: [{ from: '2027-03', amount: 25 }],
+      }),
+    ]);
+  });
+
+  it('passe une charge annuelle en mensuelle, avec son nouveau montant', async () => {
+    const { repository } = renderApp({
+      repository: referenceHousehold(),
+      path: '/charges/energie',
+      user: camille,
+    });
+    const from = screen.getByLabelText('À partir de');
+    await userEvent.clear(from);
+    await userEvent.type(from, '2026-01');
+    await userEvent.click(screen.getByRole('radio', { name: 'Mensuelle' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la charge' }));
+    expect(screen.getByText('Indiquez le montant mensuel à partir de ce mois.')).toBeVisible();
+
+    await userEvent.type(screen.getByLabelText('Nouveau montant mensuel (€)'), '350');
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la charge' }));
+    // Depuis son premier mois : la charge est modifiée sur place.
+    expect(repository.data.get(HID)?.charges.find((c) => c.label === 'Énergie')).toEqual(
+      expect.objectContaining({
+        id: 'energie',
+        periodicity: 'monthly',
+        versions: [{ from: '2026-01', amount: 350 }],
+      }),
+    );
+  });
+
   it('termine une charge puis la rouvre', async () => {
     const { repository } = renderApp({
       repository: referenceHousehold(),
@@ -531,6 +590,37 @@ describe('réglages', () => {
     expect(within(membre).getByRole('status')).toHaveTextContent(
       'Paramètres de Dominique enregistrés',
     );
+  });
+
+  it('passe aux taux individualisés : plus de compensation d’impôt', async () => {
+    const { repository } = renderApp({
+      repository: referenceHousehold(),
+      path: '/reglages',
+      user: camille,
+    });
+    const foyer = screen.getByRole('form', { name: 'Paramètres du foyer' });
+    await userEvent.click(within(foyer).getByRole('radio', { name: 'Taux individualisés' }));
+    expect(within(foyer).queryByLabelText('Taux du foyer (%)')).toBeNull();
+    await userEvent.click(within(foyer).getByRole('button', { name: 'Enregistrer' }));
+    expect(repository.data.get(HID)?.householdSettings).toContainEqual({
+      from: '2026-12',
+      householdTaxRate: 0.048,
+      taxMode: 'individual',
+      loanPayment: 1400,
+      commonSavings: 200,
+    });
+    expect(screen.getByText(/Depuis décembre 2026 : taux individualisés/)).toBeInTheDocument();
+
+    // Les virements ne bougent pas ; la compensation de 33,60 € (2 800 × 1,2 %) disparaît
+    // et la part d'emprunt de Camille remonte d'autant (926,40 + 33,60).
+    await userEvent.click(screen.getAllByRole('link', { name: 'Accueil' })[0] as HTMLElement);
+    await userEvent.click(screen.getByRole('link', { name: 'Voir le détail du calcul' }));
+    const table = screen.getByRole('table');
+    const row = (label: string) =>
+      within(table).getByRole('rowheader', { name: label }).closest('tr') as HTMLElement;
+    expect(row('Compensation d’impôt')).toHaveTextContent(/0,00\s€.*0,00\s€/);
+    expect(row('Part d’emprunt')).toHaveTextContent(euro('960,00 €.*440,00 €'));
+    expect(row('Virement')).toHaveTextContent(euro('1 980,00 €.*1 080,00 €'));
   });
 
   it('refuse des paramètres invalides', async () => {

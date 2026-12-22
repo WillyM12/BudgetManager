@@ -124,6 +124,9 @@ describe('écriture', () => {
     expect(householdSettingsToDoc(extra)).toEqual(household);
     expect(householdSettingsFromDoc(householdSettingsToDoc(household))).toEqual(household);
     expect(docIds.householdSettings(household)).toBe('2026-01');
+    const individual = { ...household, taxMode: 'individual' } as const;
+    expect(householdSettingsFromDoc(householdSettingsToDoc(individual))).toEqual(individual);
+    expect(householdSettingsFromDoc({ ...household, taxMode: 'autre' })).toEqual(household);
 
     const member = {
       from: '2026-01',

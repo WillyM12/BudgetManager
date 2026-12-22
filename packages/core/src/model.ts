@@ -6,10 +6,18 @@ import type { MonthKey } from './month.ts';
 /** Valeur valable à partir d'un mois, jusqu'à la version suivante. */
 export type Dated<T> = T & { readonly from: MonthKey };
 
+/**
+ * Taux appliqué sur les fiches de paie : celui du foyer pour les deux
+ * (« taux personnalisé », par défaut), ou le taux individualisé de chacun.
+ */
+export type TaxMode = 'household' | 'individual';
+
 /** Paramètres du foyer, datés. */
 export interface HouseholdSettings {
   /** Taux du prélèvement à la source du foyer (0,048 pour 4,8 %). */
   readonly householdTaxRate: number;
+  /** Absent : taux du foyer. */
+  readonly taxMode?: TaxMode;
   /** Mensualité de l'emprunt. */
   readonly loanPayment: number;
   /** Épargne commune mensuelle. */

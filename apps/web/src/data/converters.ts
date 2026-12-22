@@ -16,3 +16,21 @@ export function householdFromDoc(id: string, data: DocData): Household {
   }
   return { id, members, profiles };
 }
+
+/**
+ * Foyer à afficher quand un compte en a plusieurs (cas anormal, par exemple un
+ * foyer créé seul avant d'en rejoindre un autre) : le foyer à deux d'abord,
+ * puis le plus ancien. Le choix ne dépend ainsi pas de l'ordre des réponses.
+ */
+export function pickHousehold(
+  docs: readonly { id: string; data: DocData }[],
+): { id: string; data: DocData } | undefined {
+  const size = (d: DocData) => (Array.isArray(d.members) ? d.members.length : 0);
+  const created = (d: DocData) => {
+    const value = d.createdAt as { toMillis?: () => number } | null | undefined;
+    return typeof value?.toMillis === 'function' ? value.toMillis() : Number.POSITIVE_INFINITY;
+  };
+  return [...docs].sort(
+    (a, b) => size(b.data) - size(a.data) || created(a.data) - created(b.data),
+  )[0];
+}

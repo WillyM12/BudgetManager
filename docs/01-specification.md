@@ -107,6 +107,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
 * `L_p` négatif ou supérieur à E : le mois est affiché en alerte « équilibre impossible par l'emprunt seul ». On n'applique pas de plafond silencieux.
 * Mois sans saisie de salaire : on reprend les valeurs du mois précédent, affichées comme estimation.
 * Charge qui commence ou se termine au milieu de la période : on prend le montant mensuel entier si la charge est active dans le mois. Un prorata au jour n'est pas prévu.
+* **Taux individualisés sur les fiches de paie** : c'est un paramètre daté du foyer. Si chaque fiche de paie applique le taux individualisé de son titulaire au lieu du taux du foyer, chacun paie déjà son propre impôt. Il n'y a alors ni compensation ni alerte de taux.
 * Taux individualisés tous deux au-dessus (ou tous deux en dessous) du taux du foyer : c'est incohérent, puisque le taux du foyer est une moyenne des deux. Le mois est affiché en alerte. Au-dessus, le plus grand écart verse la compensation ; en dessous, il n'y a pas de compensation.
 * Revenus nuls pour les deux : prorata fixé à 50/50, avec une alerte.
 * Montants arrondis au centime le plus proche, demi-centime vers le haut, uniquement à l'affichage et au figement du mois.
@@ -133,6 +134,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
   * date de début et date de fin facultative ;
   * motif de reconnaissance bancaire facultatif, qui crée une règle (5.5).
 * **Historique versionné** : modifier un montant crée une nouvelle version « à partir du mois X ». Les mois passés ne changent jamais.
+* Changer la périodicité, la personne à qui revient la charge ou celle qui la paie vaut aussi « à partir du mois X ». La charge d'origine s'arrête au mois précédent et une nouvelle charge prend le relais. Si la charge commence au mois X ou plus tard, elle est simplement modifiée.
 * **Catégories libres** : l'utilisateur peut créer, renommer, archiver ou réordonner les catégories. Catégories initiales proposées : Logement, Vie courante, Enfant, Banque & santé, Crédits.
 * Reprise initiale des charges et des paramètres de l'Excel par un script exécuté en local. Il lit un fichier de reprise tenu hors du dépôt, qui transcrit l'Excel avec les décisions prises (ni le classeur ni ce fichier n'entrent dans le dépôt). Le script simule d'abord, puis écrit sur confirmation ; il est rejouable.
 * Une charge dont le montant n'est pas encore connu n'est pas estimée : elle est créée quand le montant réel est connu.

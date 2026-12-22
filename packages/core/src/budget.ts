@@ -5,6 +5,7 @@
  * restent en nombres flottants ; l'arrondi au centime se fait à l'affichage
  * ou au figement du mois.
  */
+import type { TaxMode } from './model.ts';
 import { mapPair, type Pair } from './pair.ts';
 
 /** Données d'un conjoint pour le mois budgétaire M (§4.1). */
@@ -34,6 +35,11 @@ export interface MemberMonthInput {
 export interface HouseholdMonthInput {
   /** Taux du prélèvement à la source du foyer `τ_f`. */
   readonly householdTaxRate: number;
+  /**
+   * Taux appliqué sur les fiches de paie. Taux individualisés : chacun paie déjà
+   * son propre impôt, il n'y a pas de compensation. Absent : taux du foyer.
+   */
+  readonly taxMode?: TaxMode;
   /** Charges communes `C`, paiements directs compris. */
   readonly commonCharges: number;
   /** Mensualité de l'emprunt `E`. */
@@ -133,7 +139,10 @@ export function computeMonth(input: MonthInput): MonthResult {
       commonTotal) /
     2;
 
-  const compensation = taxCompensation(a.member, b.member, householdTaxRate);
+  const compensation =
+    input.household.taxMode === 'individual'
+      ? { amounts: [0, 0] as Pair<number>, inconsistent: false }
+      : taxCompensation(a.member, b.member, householdTaxRate);
   if (compensation.inconsistent) alerts.push({ kind: 'tauxIncoherents' });
 
   const results = mapPair(base, ({ member, mealVouchers, income, available }, i) => {

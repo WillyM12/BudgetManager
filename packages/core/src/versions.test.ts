@@ -5,6 +5,7 @@ import {
   chargeSpan,
   chargeVersionAt,
   endCharge,
+  splitCharge,
   valueAt,
   withBankPattern,
 } from './versions.ts';
@@ -187,6 +188,45 @@ describe('endCharge', () => {
       { from: '2026-01', to: '2026-11', amount: 30 },
       { from: '2026-12', to: '2027-02', amount: 35 },
     ]);
+  });
+});
+
+describe('splitCharge', () => {
+  const evolving = charge({
+    versions: [
+      { from: '2026-01', to: '2026-05', amount: 30 },
+      { from: '2026-06', amount: 35 },
+      // Version future : passe telle quelle dans la nouvelle charge.
+    ],
+  });
+
+  it('garde les mois passés dans la charge d’origine et reprend les suivants', () => {
+    const { before, after } = splitCharge(evolving, '2026-03', 'nouvelle');
+    expect(before?.id).toBe('internet');
+    expect(before?.versions).toEqual([{ from: '2026-01', to: '2026-02', amount: 30 }]);
+    expect(after.id).toBe('nouvelle');
+    expect(after.versions).toEqual([
+      { from: '2026-03', to: '2026-05', amount: 30 },
+      { from: '2026-06', amount: 35 },
+    ]);
+    // Aucun mois perdu ni compté deux fois.
+    for (const month of ['2026-02', '2026-03', '2026-06', '2027-01'] as const) {
+      const total = (before ? chargeAmountAt(before, month) : 0) + chargeAmountAt(after, month);
+      expect(total).toBe(chargeAmountAt(evolving, month));
+    }
+  });
+
+  it('conserve la fin prévue', () => {
+    const ending = charge({ versions: [{ from: '2026-01', to: '2026-12', amount: 30 }] });
+    expect(splitCharge(ending, '2026-06', 'n').after.versions).toEqual([
+      { from: '2026-06', to: '2026-12', amount: 30 },
+    ]);
+    expect(() => splitCharge(ending, '2027-01', 'n')).toThrow('terminée');
+  });
+
+  it('ne coupe pas une charge qui commence ce mois-là ou plus tard', () => {
+    expect(splitCharge(evolving, '2026-01', 'n')).toEqual({ after: evolving });
+    expect(splitCharge(evolving, '2025-06', 'n')).toEqual({ after: evolving });
   });
 });
 

@@ -104,6 +104,26 @@ describe('assembleMonth', () => {
     expect(roundCents(result.remainingToLive)).toBe(820);
   });
 
+  it('transmet le passage aux taux individualisés, à partir de son mois', () => {
+    const switched: MonthData = {
+      ...data,
+      householdSettings: [
+        ...householdSettings,
+        {
+          ...householdSettings[0],
+          from: '2026-12',
+          taxMode: 'individual',
+        } as Dated<HouseholdSettings>,
+      ],
+    };
+    const assembly = assembleMonth(switched);
+    if (assembly.status !== 'ready') throw new Error('mois incomplet');
+    expect(assembly.input.household.taxMode).toBe('individual');
+    const before = assembleMonth({ ...switched, month: '2026-11' });
+    if (before.status !== 'ready') throw new Error('mois incomplet');
+    expect(before.input.household).not.toHaveProperty('taxMode');
+  });
+
   it('ne garde que les charges actives, au montant mensualisé', () => {
     const assembly = assembleMonth(data);
     if (assembly.status !== 'ready') throw new Error('mois incomplet');

@@ -109,6 +109,7 @@ export function assembleMonth(data: MonthData): MonthAssembly {
       members,
       household: {
         householdTaxRate: household.householdTaxRate,
+        ...(household.taxMode ? { taxMode: household.taxMode } : {}),
         loanPayment: household.loanPayment,
         commonSavings: household.commonSavings,
         commonCharges: sum((c) => c.owner === 'common'),

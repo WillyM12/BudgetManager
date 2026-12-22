@@ -236,6 +236,26 @@ describe('compensation d’impôt', () => {
     expect(result.alerts).toEqual([{ kind: 'tauxIncoherents' }]);
   });
 
+  it('taux individualisés sur les fiches de paie : chacun paie déjà son impôt', () => {
+    const input = {
+      ...withRates(0.05, 0.08),
+      household: { ...reference.household, taxMode: 'individual' as const },
+    };
+    const result = computeMonth(input);
+    expect(result.members.map((m) => m.taxCompensation)).toEqual([0, 0]);
+    expect(result.alerts).toEqual([]);
+    expectInvariants(input, result);
+    // Sans compensation, l'écart d'impôt ne déplace plus la part d'emprunt.
+    const reference2 = computeMonth({
+      ...reference,
+      household: { ...reference.household, taxMode: 'individual' },
+    });
+    const base = computeMonth(reference);
+    expect(cents(reference2.members[0].loanShare)).toBe(
+      cents(base.members[0].loanShare + base.members[0].taxCompensation),
+    );
+  });
+
   it('taux égaux au taux du foyer : rien à compenser', () => {
     const result = computeMonth(withRates(0.048, 0.048));
     expect(result.members.map((m) => m.taxCompensation)).toEqual([0, 0]);

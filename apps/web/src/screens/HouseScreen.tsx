@@ -21,12 +21,26 @@ import { useRepository } from '../app/RepositoryContext';
 import { Link, useRouter } from '../app/router';
 import { TextField } from '../app/TextField';
 import ui from '../app/ui.module.css';
+import { DebtChart, type DebtPoint } from '../app/DebtChart';
+import { Hero, IconBadge, MemberSplit, type IconName } from '../app/Visuals';
+import visuals from '../app/Visuals.module.css';
 
 const KIND_LABELS: Record<HousePaymentKind, string> = {
   downPayment: 'Apport',
   loan: 'Mensualités',
   works: 'Travaux',
 };
+
+const KIND_STYLE: Record<HousePaymentKind, { name: IconName; color: string; background: string }> =
+  {
+    downPayment: { name: 'coins', color: '#5b3fd0', background: '#efecfc' },
+    loan: {
+      name: 'calendar',
+      color: 'var(--color-accent)',
+      background: 'var(--color-accent-tint)',
+    },
+    works: { name: 'hammer', color: '#a14b00', background: '#fdf0e3' },
+  };
 
 const KIND_SINGULAR: Record<HousePaymentKind, string> = {
   downPayment: 'Apport',
@@ -48,11 +62,11 @@ function useLedger(): HouseLedger | null {
   }, [household.members, data, currentMonth]);
 }
 
-/** « Dominique doit 120,00 € à Camille » selon le signe du solde. */
+/** « Dominique doit cette somme à Camille » selon le signe du solde. */
 function debtSentence(balance: number, [a, b]: MemberView[]): string {
   if (!a || !b || Math.abs(balance) < CENT) return 'Personne ne doit rien à l’autre.';
   const [creditor, debtor] = balance > 0 ? [a, b] : [b, a];
-  return `${debtor.name} doit ${formatEuro(Math.abs(balance))} à ${creditor.name}`;
+  return `${debtor.name} doit cette somme à ${creditor.name}`;
 }
 
 export function HouseScreen() {
@@ -68,6 +82,19 @@ export function HouseScreen() {
     );
   }
 
+  const pair: [string, string] = [members[0]?.id ?? '', members[1]?.id ?? ''];
+  const paid = pair.map((id) => ledger.entries.reduce((sum, e) => sum + (e.amounts[id] ?? 0), 0));
+  // Solde cumulé mois après mois, compté du côté de celui à qui l'on doit aujourd'hui.
+  const sign = ledger.balance < 0 ? -1 : 1;
+  const points: DebtPoint[] = [];
+  let running = 0;
+  for (const entry of [...ledger.entries].reverse()) {
+    running += (entry.amounts[pair[0]] ?? 0) - paymentTotal(entry, pair) / 2;
+    const point = { month: entry.month, balance: sign * running };
+    if (points.at(-1)?.month === entry.month) points[points.length - 1] = point;
+    else points.push(point);
+  }
+
   const years = new Map<string, HouseEntry[]>();
   for (const entry of ledger.entries) {
     const year = entry.month.slice(0, 4);
@@ -76,26 +103,44 @@ export function HouseScreen() {
 
   return (
     <Layout title="Maison" kicker="Reconnaissance de dette">
-      <section className={ui.card} aria-labelledby="solde">
-        <h2 id="solde" className={ui.label}>
-          Solde
-        </h2>
-        <p style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>
-          {debtSentence(ledger.balance, members)}
-        </p>
-        <ul className={ui.stack} style={{ listStyle: 'none', margin: 0, padding: 0, gap: 4 }}>
-          {(['downPayment', 'loan', 'works'] as const).map((kind) => (
-            <li key={kind} className={ui.row}>
-              <span className={ui.sub}>{KIND_LABELS[kind]}</span>
-              <span className={ui.amount}>{shareNote(ledger.balanceByKind[kind], members)}</span>
-            </li>
-          ))}
-        </ul>
-        <p className={ui.sub} style={{ margin: 0 }}>
-          La maison est à vous deux, à parts égales : ce que l’un paie au-delà de la moitié d’un
-          paiement est dû par l’autre. Les mensualités viennent du calcul de chaque mois.
-        </p>
-      </section>
+      <Hero
+        label="Solde"
+        labelledBy="solde"
+        value={formatEuro(Math.abs(ledger.balance) < CENT ? 0 : Math.abs(ledger.balance))}
+      >
+        {debtSentence(ledger.balance, members)}
+      </Hero>
+
+      {paid.some((v) => v > 0) && (
+        <section className={ui.card} aria-labelledby="paye">
+          <h2 id="paye" className={ui.label}>
+            Qui a payé quoi
+          </h2>
+          <MemberSplit members={members} values={paid} half />
+          <p className={ui.sub}>
+            {members.map((m, i) => `${m.name} ${formatEuro(paid[i] ?? 0)}`).join(' · ')}. Le repère
+            marque la moitié : la maison est à vous deux, à parts égales.
+          </p>
+          <ul className={ui.stack} style={{ listStyle: 'none', margin: 0, padding: 0, gap: 10 }}>
+            {(['downPayment', 'loan', 'works'] as const).map((kind) => (
+              <li key={kind} className={visuals.memberRow}>
+                <IconBadge {...KIND_STYLE[kind]} />
+                <span style={{ flex: 1 }}>{KIND_LABELS[kind]}</span>
+                <span className={ui.amount}>{shareNote(ledger.balanceByKind[kind], members)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {points.length > 1 && (
+        <section className={ui.card} aria-labelledby="evolution">
+          <h2 id="evolution" className={ui.label}>
+            Évolution de la dette
+          </h2>
+          <DebtChart points={points} />
+        </section>
+      )}
 
       {ledger.uncomputed.length > 0 && (
         <p className={ui.card} role="note">
@@ -125,19 +170,24 @@ export function HouseScreen() {
                 );
               }}
             >
-              <span className={ui.row} style={{ width: '100%' }}>
-                <span>
-                  {entry.label} · {formatMonth(entry.month)}
+              <span className={visuals.memberRow} style={{ width: '100%' }}>
+                <IconBadge {...KIND_STYLE[entry.kind]} />
+                <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                  <span className={ui.row}>
+                    <span>
+                      {entry.label} · {formatMonth(entry.month)}
+                    </span>
+                    <span className={ui.amount} style={{ fontWeight: 600 }}>
+                      {formatEuro(paymentTotal(entry, pair))}
+                    </span>
+                  </span>
+                  <span className={ui.sub}>
+                    {members
+                      .map((m) => `${m.name} ${formatEuro(entry.amounts[m.id] ?? 0)}`)
+                      .join(' · ')}
+                    {entry.source === 'auto' ? ' · calculée' : ''}
+                  </span>
                 </span>
-                <span className={ui.amount} style={{ fontWeight: 600 }}>
-                  {formatEuro(paymentTotal(entry, [members[0]?.id ?? '', members[1]?.id ?? '']))}
-                </span>
-              </span>
-              <span className={ui.sub}>
-                {members
-                  .map((m) => `${m.name} ${formatEuro(entry.amounts[m.id] ?? 0)}`)
-                  .join(' · ')}
-                {entry.source === 'auto' ? ' · calculée' : ''}
               </span>
             </button>
           ))}

@@ -7,6 +7,8 @@ import type { MemberView } from '../app/members';
 import { useMonth } from '../app/MonthContext';
 import { useRepository } from '../app/RepositoryContext';
 import { Link } from '../app/router';
+import { Avatar, Hero, IconBadge, MemberSplit } from '../app/Visuals';
+import visuals from '../app/Visuals.module.css';
 import ui from '../app/ui.module.css';
 
 export function HomeScreen() {
@@ -38,6 +40,14 @@ function ReadyHome({
 
   return (
     <>
+      <Hero
+        label="Reste à vivre"
+        labelledBy="reste"
+        value={formatEuro(budget.result.remainingToLive)}
+      >
+        Pour chacun de vous deux, après charges perso
+      </Hero>
+
       <section className={ui.card} aria-labelledby="virements">
         <h2 id="virements" className={ui.label}>
           Virements vers le compte joint
@@ -49,37 +59,22 @@ function ReadyHome({
             r.mealVouchers ? `Tickets resto −${formatEuro(r.mealVouchers)}` : '',
           ].filter(Boolean);
           return (
-            <div key={r.id}>
-              <div className={ui.row}>
-                <span style={{ fontWeight: 600, color: member?.color }}>{member?.name}</span>
-                <span className={`${ui.big} ${ui.amount}`}>{formatEuro(r.transfer)}</span>
+            <div key={r.id} className={visuals.memberRow}>
+              {member && <Avatar member={member} />}
+              <div>
+                <div className={ui.row}>
+                  <span style={{ fontWeight: 600 }}>{member?.name}</span>
+                  <span className={`${ui.big} ${ui.amount}`}>{formatEuro(r.transfer)}</span>
+                </div>
+                {deductions.length > 0 && <p className={ui.sub}>{deductions.join(' · ')}</p>}
               </div>
-              {deductions.length > 0 && <p className={ui.sub}>{deductions.join(' · ')}</p>}
             </div>
           );
         })}
+        <MemberSplit members={members} values={results.map((r) => r.transfer)} />
         <Link to="/detail" className={ui.secondary}>
           Voir le détail du calcul
         </Link>
-      </section>
-
-      <section className={ui.card} aria-labelledby="reste">
-        <h2 id="reste" className={ui.label}>
-          Reste à vivre
-        </h2>
-        <div className={ui.tiles}>
-          {members.map((m) => (
-            <div key={m.id} className={ui.tile} style={{ background: m.tint }}>
-              <span className={ui.sub}>{m.name}</span>
-              <span className={ui.amount} style={{ fontSize: 22, fontWeight: 700, color: m.color }}>
-                {formatEuro(budget.result.remainingToLive)}
-              </span>
-            </div>
-          ))}
-        </div>
-        <p className={ui.sub} style={{ color: 'var(--color-accent-strong)', fontWeight: 600 }}>
-          Identique pour vous deux, après charges perso
-        </p>
       </section>
 
       <AlertsCard alerts={alerts} />
@@ -127,7 +122,11 @@ function AlertsCard({ alerts }: { alerts: readonly AlertView[] }) {
         <ul className={ui.stack} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {visible.map((a) => (
             <li key={a.key ?? a.title} className={ui.alert}>
-              <span className={ui.dot} aria-hidden="true" />
+              <IconBadge
+                name={a.key === undefined ? 'alert' : 'calendar'}
+                color="var(--color-warning)"
+                background="var(--color-warning-tint)"
+              />
               <div style={{ flex: 1 }}>
                 <p style={{ fontWeight: 600 }}>{a.title}</p>
                 <p className={ui.sub}>{a.detail}</p>

@@ -10,6 +10,7 @@
   --color-accent-tint: #e8f3f1;
   --color-accent-strong: #0f5e57;
   --color-warning: #b3400f;
+  --color-warning-tint: #fdf0e8;
   --color-member-1: #1d4ed8;
   --color-member-1-tint: #eef3fd;
   --color-member-2: #9a3412;
@@ -26,7 +27,7 @@
 
   --radius-md: 10px;
   --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 6%);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 5%), 0 4px 14px rgb(0 0 0 / 4%);
   --shadow-lg: 0 8px 24px rgb(0 0 0 / 18%);
 
   color-scheme: light;

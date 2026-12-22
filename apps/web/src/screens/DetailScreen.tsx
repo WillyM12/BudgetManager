@@ -4,6 +4,7 @@ import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import { useMonth } from '../app/MonthContext';
 import ui from '../app/ui.module.css';
+import { MemberSplit } from '../app/Visuals';
 
 type Row = {
   label: string;
@@ -82,6 +83,8 @@ export function DetailScreen() {
             <h2 id="decomposition" className={ui.label}>
               Virements décomposés
             </h2>
+            <p className={ui.sub}>Prorata des revenus du mois</p>
+            <MemberSplit members={members} values={budget.result.members.map((m) => m.income)} />
             <div style={{ overflowX: 'auto' }}>
               <table className={ui.table}>
                 <thead>

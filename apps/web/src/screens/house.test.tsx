@@ -34,8 +34,13 @@ describe('maison', () => {
 
     const solde = screen.getByRole('region', { name: 'Solde' });
     // Part d'emprunt de Camille : 926,40 € au lieu de 700 €.
-    expect(within(solde).getByText(euro('Dominique doit 226,40 € à Camille'))).toBeVisible();
-    expect(within(solde).getByText(euro('226,40 € pour Camille'))).toBeVisible();
+    expect(within(solde).getByText(euro('226,40 €'))).toBeVisible();
+    expect(within(solde).getByText('Dominique doit cette somme à Camille')).toBeVisible();
+    const paye = screen.getByRole('region', { name: 'Qui a payé quoi' });
+    expect(within(paye).getByText(euro('226,40 € pour Camille'))).toBeVisible();
+    expect(
+      within(paye).getByText(euro('Camille 926,40 € · Dominique 473,60 €'), { exact: false }),
+    ).toBeVisible();
 
     const annee = screen.getByRole('region', { name: '2026' });
     expect(within(annee).getByText('Mensualité · décembre 2026')).toBeVisible();
@@ -65,7 +70,11 @@ describe('maison', () => {
       }),
     ]);
     const solde = screen.getByRole('region', { name: 'Solde' });
-    expect(within(solde).getByText(euro('Dominique doit 6 226,40 € à Camille'))).toBeVisible();
+    expect(within(solde).getByText(euro('6 226,40 €'))).toBeVisible();
+    // Deux mois de paiements : la courbe de la dette apparaît.
+    expect(
+      screen.getByRole('img', { name: /Dette de 6\s000,00\s€ en juillet 2025/ }),
+    ).toBeVisible();
     expect(screen.getByRole('region', { name: '2025' })).toBeVisible();
   });
 
@@ -89,7 +98,7 @@ describe('maison', () => {
     await userEvent.click(screen.getByRole('button', { name: /Mensualité · décembre 2026/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Supprimer le paiement' }));
     expect(repository.data.get(HID)?.housePayments).toEqual([]);
-    expect(screen.getByText(euro('Dominique doit 226,40 € à Camille'))).toBeVisible();
+    expect(screen.getByText('Dominique doit cette somme à Camille')).toBeVisible();
   });
 
   it('refuse un paiement sans montant', async () => {

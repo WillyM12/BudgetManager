@@ -20,6 +20,8 @@ export interface Household {
   /** Un ou deux uid, dans l'ordre d'arrivée : il fixe l'ordre d'affichage. */
   readonly members: readonly string[];
   readonly profiles: Readonly<Record<string, MemberProfile>>;
+  /** Alertes de l'accueil masquées par l'un des membres (voir alerts.ts). */
+  readonly dismissedAlerts: readonly string[];
 }
 
 export interface HouseholdData {
@@ -66,6 +68,8 @@ export interface Repository {
 
   createHousehold(uid: string, firstName: string): Promise<string>;
   updateProfile(hid: string, uid: string, profile: MemberProfile): Promise<void>;
+  /** Masque (ou réaffiche) des alertes de l'accueil, pour les deux membres. */
+  setAlertsDismissed(hid: string, keys: readonly string[], dismissed: boolean): Promise<void>;
   createInvitation(hid: string, uid: string, inviterName: string): Promise<Invitation>;
   getInvitation(code: string): Promise<Invitation | null>;
   joinHousehold(invitation: Invitation, uid: string, firstName: string): Promise<void>;

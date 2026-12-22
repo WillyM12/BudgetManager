@@ -71,7 +71,12 @@ export class MemoryRepository implements Repository {
 
   createHousehold(uid: string, firstName: string) {
     const id = this.newId();
-    this.households.set(id, { id, members: [uid], profiles: { [uid]: { firstName } } });
+    this.households.set(id, {
+      id,
+      members: [uid],
+      profiles: { [uid]: { firstName } },
+      dismissedAlerts: [],
+    });
     const categories: Category[] = INITIAL_CATEGORIES.map((name, order) => ({
       id: `cat-${String(order)}`,
       name,
@@ -81,6 +86,19 @@ export class MemoryRepository implements Repository {
     this.data.set(id, { ...EMPTY_DATA, categories });
     this.notify();
     return Promise.resolve(id);
+  }
+
+  setAlertsDismissed(hid: string, keys: readonly string[], dismissed: boolean) {
+    const household = this.households.get(hid);
+    if (household) {
+      const others = household.dismissedAlerts.filter((k) => !keys.includes(k));
+      this.households.set(hid, {
+        ...household,
+        dismissedAlerts: dismissed ? [...others, ...keys] : others,
+      });
+    }
+    this.notify();
+    return Promise.resolve();
   }
 
   updateProfile(hid: string, uid: string, profile: { firstName: string }) {
@@ -188,6 +206,7 @@ export function referenceHousehold(): MemoryRepository {
     id: HID,
     members: [UID_A, UID_B],
     profiles: { [UID_A]: { firstName: 'Camille' }, [UID_B]: { firstName: 'Dominique' } },
+    dismissedAlerts: [],
   });
   const common = (
     id: string,

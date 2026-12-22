@@ -14,7 +14,10 @@ export function householdFromDoc(id: string, data: DocData): Household {
   for (const uid of members) {
     profiles[uid] = { firstName: rawProfiles[uid]?.firstName ?? '' };
   }
-  return { id, members, profiles };
+  const dismissedAlerts = Array.isArray(data.dismissedAlerts)
+    ? data.dismissedAlerts.filter((k): k is string => typeof k === 'string')
+    : [];
+  return { id, members, profiles, dismissedAlerts };
 }
 
 /**

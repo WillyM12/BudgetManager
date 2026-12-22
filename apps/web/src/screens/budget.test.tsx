@@ -22,6 +22,44 @@ afterEach(() => {
 });
 
 describe('accueil', () => {
+  it('masque les alertes de charges, pour les deux membres, et les réaffiche', async () => {
+    const repository = referenceHousehold();
+    const data = repository.data.get(HID);
+    const starting = (id: string, label: string) => ({
+      id,
+      label,
+      categoryId: 'cat-1',
+      periodicity: 'monthly' as const,
+      owner: 'common' as const,
+      payer: 'joint' as const,
+      versions: [{ from: '2026-12' as const, amount: 0 }],
+    });
+    if (data) {
+      repository.data.set(HID, {
+        ...data,
+        charges: [...data.charges, starting('box', 'Box'), starting('eau', 'Eau')],
+      });
+    }
+    renderApp({ repository, user: camille });
+
+    const carte = screen.getByRole('region', { name: 'À surveiller' });
+    expect(within(carte).getByText('Nouvelle charge : Box')).toBeVisible();
+    await userEvent.click(
+      within(carte).getByRole('button', { name: 'Masquer « Nouvelle charge : Box »' }),
+    );
+    expect(within(carte).queryByText('Nouvelle charge : Box')).toBeNull();
+    expect(within(carte).getByText(/1 alerte masquée/)).toBeVisible();
+    expect(repository.households.get(HID)?.dismissedAlerts).toEqual(['starts:box:2026-12']);
+    // Une seule alerte masquable restante : pas de « Tout masquer ».
+    expect(within(carte).queryByRole('button', { name: 'Tout masquer' })).toBeNull();
+
+    await userEvent.click(within(carte).getByRole('button', { name: 'Réafficher' }));
+    expect(within(carte).getByText('Nouvelle charge : Box')).toBeVisible();
+    await userEvent.click(within(carte).getByRole('button', { name: 'Tout masquer' }));
+    expect(within(carte).getByText('Rien à signaler pour ce mois.')).toBeVisible();
+    expect(within(carte).getByText(/2 alertes masquées/)).toBeVisible();
+  });
+
   it('affiche les virements et le reste à vivre du cas de référence', () => {
     renderApp({ repository: referenceHousehold(), user: camille });
 

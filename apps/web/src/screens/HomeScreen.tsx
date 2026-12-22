@@ -1,10 +1,11 @@
 import { formatEuro } from '@budget/core';
-import { monthAlerts } from '../app/alerts';
+import { monthAlerts, visibleAlerts, type AlertView } from '../app/alerts';
 import { useMonthBudget, type MonthBudget } from '../app/budget';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
 import { useMonth } from '../app/MonthContext';
+import { useRepository } from '../app/RepositoryContext';
 import { Link } from '../app/router';
 import ui from '../app/ui.module.css';
 
@@ -81,27 +82,88 @@ function ReadyHome({
         </p>
       </section>
 
-      <section className={ui.card} aria-labelledby="alertes">
+      <AlertsCard alerts={alerts} />
+    </>
+  );
+}
+
+/** « À surveiller » : alertes du mois ; celles des charges peuvent être masquées. */
+function AlertsCard({ alerts }: { alerts: readonly AlertView[] }) {
+  const { household } = useHousehold();
+  const repository = useRepository();
+  const visible = visibleAlerts(alerts, household.dismissedAlerts);
+  const dismissible = visible.flatMap((a) => (a.key === undefined ? [] : [a.key]));
+  const hidden = alerts.flatMap((a) =>
+    a.key !== undefined && household.dismissedAlerts.includes(a.key) ? [a.key] : [],
+  );
+  // Écriture non attendue : hors ligne, Firestore la synchronise plus tard.
+  const setDismissed = (keys: readonly string[], dismissed: boolean) => {
+    repository.setAlertsDismissed(household.id, keys, dismissed).catch((error: unknown) => {
+      console.error(error);
+    });
+  };
+
+  return (
+    <section className={ui.card} aria-labelledby="alertes">
+      <div className={ui.row}>
         <h2 id="alertes" className={ui.label}>
           À surveiller
         </h2>
-        {alerts.length === 0 ? (
-          <p className={ui.sub}>Rien à signaler pour ce mois.</p>
-        ) : (
-          <ul className={ui.stack} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {alerts.map((a) => (
-              <li key={a.title} className={ui.alert}>
-                <span className={ui.dot} aria-hidden="true" />
-                <div>
-                  <p style={{ fontWeight: 600 }}>{a.title}</p>
-                  <p className={ui.sub}>{a.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+        {dismissible.length > 1 && (
+          <button
+            type="button"
+            className={ui.link}
+            onClick={() => {
+              setDismissed(dismissible, true);
+            }}
+          >
+            Tout masquer
+          </button>
         )}
-      </section>
-    </>
+      </div>
+      {visible.length === 0 ? (
+        <p className={ui.sub}>Rien à signaler pour ce mois.</p>
+      ) : (
+        <ul className={ui.stack} style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {visible.map((a) => (
+            <li key={a.key ?? a.title} className={ui.alert}>
+              <span className={ui.dot} aria-hidden="true" />
+              <div style={{ flex: 1 }}>
+                <p style={{ fontWeight: 600 }}>{a.title}</p>
+                <p className={ui.sub}>{a.detail}</p>
+              </div>
+              {a.key !== undefined && (
+                <button
+                  type="button"
+                  className={ui.dismiss}
+                  aria-label={`Masquer « ${a.title} »`}
+                  onClick={() => {
+                    if (a.key !== undefined) setDismissed([a.key], true);
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {hidden.length > 0 && (
+        <p className={ui.sub} style={{ margin: 0 }}>
+          {hidden.length === 1 ? '1 alerte masquée' : `${String(hidden.length)} alertes masquées`}
+          {' · '}
+          <button
+            type="button"
+            className={ui.link}
+            onClick={() => {
+              setDismissed(hidden, false);
+            }}
+          >
+            Réafficher
+          </button>
+        </p>
+      )}
+    </section>
   );
 }
 

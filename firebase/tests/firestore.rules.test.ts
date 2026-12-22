@@ -115,6 +115,12 @@ describe('foyer', () => {
 
   it('permet aux membres de modifier les autres champs', async () => {
     await assertSucceeds(updateDoc(doc(as(L), 'households', HID), { schemaVersion: 2 }));
+    await assertSucceeds(
+      updateDoc(doc(as(W), 'households', HID), { dismissedAlerts: ['starts:box:2026-12'] }),
+    );
+    await assertFails(
+      updateDoc(doc(as(STRANGER), 'households', HID), { dismissedAlerts: ['starts:box:2026-12'] }),
+    );
   });
 });
 

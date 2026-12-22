@@ -11,6 +11,19 @@ import type { MemberView } from './members';
 export interface AlertView {
   readonly title: string;
   readonly detail: string;
+  /**
+   * Clé des alertes que l'on peut masquer (début ou fin d'une charge), propre au
+   * mois : masquer « Nouvelle charge » n'empêche pas « Dernier mois » plus tard.
+   */
+  readonly key?: string;
+}
+
+/** Retire les alertes masquées. */
+export function visibleAlerts(
+  alerts: readonly AlertView[],
+  dismissed: readonly string[],
+): AlertView[] {
+  return alerts.filter((alert) => alert.key === undefined || !dismissed.includes(alert.key));
 }
 
 /** Alertes de l'accueil (spec §5.1) : saisies manquantes, charges, calcul. */
@@ -43,10 +56,12 @@ export function monthAlerts(
         ? {
             title: `Nouvelle charge : ${event.charge.label}`,
             detail: `Commence en ${formatMonth(month)}.`,
+            key: `starts:${event.charge.id}:${month}`,
           }
         : {
             title: `Dernier mois : ${event.charge.label}`,
             detail: 'La charge s’arrête après ce mois.',
+            key: `ends:${event.charge.id}:${month}`,
           },
     );
   }

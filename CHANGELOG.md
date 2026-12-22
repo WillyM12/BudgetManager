@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0](https://github.com/WillyM12/BudgetManager/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+
+### Nouveautés
+
+* taux individualisés et changements de charge à partir d'un mois ([1d7cf95](https://github.com/WillyM12/BudgetManager/commit/1d7cf95f81dd32fa540dd8e64d3d20897604cec9))
+* taux individualisés et changements de charge à partir d'un mois ([1e33c57](https://github.com/WillyM12/BudgetManager/commit/1e33c57081a8bc854430fe03b1a3ddad4b54e47a))
+* **web:** masquer les alertes de début et de fin de charge ([89e40e5](https://github.com/WillyM12/BudgetManager/commit/89e40e547908ba7c4ea650bd11879bfd0fe382da))
+* **web:** masquer les alertes de début et de fin de charge ([38f5e36](https://github.com/WillyM12/BudgetManager/commit/38f5e363260e5cdf29d907bb4477b4b86e593b1f))
+
 ## [0.3.0](https://github.com/WillyM12/BudgetManager/compare/v0.2.1...v0.3.0) (2026-12-22)
 
 

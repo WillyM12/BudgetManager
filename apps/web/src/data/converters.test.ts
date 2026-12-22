@@ -6,13 +6,20 @@ describe('foyer', () => {
       householdFromDoc('f', {
         members: ['a', 'b', 3],
         profiles: { a: { firstName: 'Camille' } },
+        dismissedAlerts: ['starts:x:2026-12', 4],
       }),
     ).toEqual({
       id: 'f',
       members: ['a', 'b'],
       profiles: { a: { firstName: 'Camille' }, b: { firstName: '' } },
+      dismissedAlerts: ['starts:x:2026-12'],
     });
-    expect(householdFromDoc('f', {})).toEqual({ id: 'f', members: [], profiles: {} });
+    expect(householdFromDoc('f', {})).toEqual({
+      id: 'f',
+      members: [],
+      profiles: {},
+      dismissedAlerts: [],
+    });
   });
 });
 

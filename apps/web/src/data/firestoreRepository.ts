@@ -3,6 +3,8 @@
  * firebase/firestore.rules ; le format des documents dans @budget/core (documents.ts).
  */
 import {
+  arrayRemove,
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
@@ -169,6 +171,12 @@ export function firestoreRepository(db: Firestore): Repository {
       });
       await batch.commit();
       return ref.id;
+    },
+
+    setAlertsDismissed(hid, keys, dismissed) {
+      return updateDoc(household(hid), {
+        dismissedAlerts: dismissed ? arrayUnion(...keys) : arrayRemove(...keys),
+      });
     },
 
     updateProfile(hid, uid, profile) {

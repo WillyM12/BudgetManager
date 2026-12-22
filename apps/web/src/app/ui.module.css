@@ -322,6 +322,38 @@
   margin: 0;
 }
 
+/* Croix de masquage : petite à l'œil, mais 44 px au doigt. */
+.dismiss {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -10px -12px -10px 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-muted);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dismiss:hover {
+  background: var(--color-subtle);
+  color: var(--color-ink);
+}
+
+/* Bouton d'aspect lien, pour une action secondaire dans un texte. */
+.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

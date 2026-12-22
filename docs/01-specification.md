@@ -119,6 +119,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
 * Le reste à vivre, identique.
 * L'avancement du budget du mois (dépensé / prévu) et le nombre d'opérations à classer.
 * Les alertes : charges qui démarrent ou se terminent, saisies manquantes (salaires, TR), autorisation bancaire à renouveler.
+  Les alertes de début ou de fin de charge peuvent être masquées, une à une ou toutes ensemble. Le masquage vaut pour les deux membres et pour ce mois seulement. Les alertes masquées peuvent être réaffichées.
 * Un accès au détail du calcul : règles du foyer et tableau de décomposition (4.2, étape 8).
 
 ### 5.2 Charges

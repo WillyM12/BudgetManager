@@ -5,6 +5,9 @@ import { renderApp } from '../test/renderApp';
 
 const camille = { uid: UID_A, displayName: 'Camille Durand' };
 
+/** Texte d'un élément, espaces insécables ramenées à des espaces simples. */
+const text = (element: HTMLElement) => element.textContent.replace(/\s/g, ' ');
+
 /** Montant au format français, espaces insécables compris. */
 const euro = (text: string) => new RegExp(text.replace(/ /g, '\\s'));
 
@@ -227,10 +230,70 @@ describe('revenus', () => {
 });
 
 describe('charges', () => {
+  it('montre où vont les revenus du mois, puis les charges communes par catégorie', async () => {
+    renderApp({ repository: referenceHousehold(), path: '/charges', user: camille });
+
+    const carte = screen.getByRole('region', { name: 'Où vont vos revenus' });
+    // Disponible : 3 000 + 2 000 + 40 de mutuelle prélevée sur le salaire.
+    expect(within(carte).getByText(euro('5 040,00 €'))).toBeVisible();
+    const parts = within(
+      within(carte).getByRole('list', { name: 'Répartition des revenus du mois' }),
+    ).getAllByRole('listitem');
+    expect(parts.map(text)).toEqual([
+      'Charges communes1 500,00 €29,8 %',
+      'Emprunt1 400,00 €27,8 %',
+      'Épargne commune200,00 €4 %',
+      'Charges perso300,00 €6 %',
+      'Reste à vivre1 640,00 €32,5 %',
+    ]);
+    const categories = within(
+      within(carte).getByRole('list', { name: 'Charges communes par catégorie' }),
+    ).getAllByRole('listitem');
+    expect(categories.map(text)).toEqual([
+      'Vie courante1 100,00 € 73,3 %',
+      'Logement360,00 € 24 %',
+      'Banque & santé40,00 € 2,7 %',
+    ]);
+
+    // Vue d'un membre : pas de répartition du foyer.
+    const segments = screen.getByRole('radiogroup', { name: 'Charges de' });
+    await userEvent.click(within(segments).getByRole('radio', { name: 'Camille' }));
+    expect(screen.queryByRole('region', { name: 'Où vont vos revenus' })).toBeNull();
+  });
+
+  it('ne répartit rien quand les charges dépassent les revenus', () => {
+    const repository = referenceHousehold();
+    const data = repository.data.get(HID);
+    if (data) {
+      repository.data.set(HID, {
+        ...data,
+        householdSettings: [
+          { from: '2026-01', householdTaxRate: 0.048, loanPayment: 9000, commonSavings: 200 },
+        ],
+      });
+    }
+    renderApp({ repository, path: '/charges', user: camille });
+
+    const carte = screen.getByRole('region', { name: 'Où vont vos revenus' });
+    expect(within(carte).getByText(/dépassent les revenus du mois/)).toBeVisible();
+  });
+
+  it('invite à saisir les revenus quand ils manquent', () => {
+    const repository = referenceHousehold();
+    const data = repository.data.get(HID);
+    if (data) repository.data.set(HID, { ...data, incomes: [] });
+    renderApp({ repository, path: '/charges', user: camille });
+
+    const carte = screen.getByRole('region', { name: 'Où vont vos revenus' });
+    expect(within(carte).getByText(/une fois les revenus de décembre 2026 saisis/)).toBeVisible();
+    expect(within(carte).getByRole('link', { name: 'Saisir les revenus' })).toBeVisible();
+  });
+
   it('liste les charges du mois par catégorie, avec leurs notes', async () => {
     renderApp({ repository: referenceHousehold(), path: '/charges', user: camille });
 
-    expect(screen.getByText(euro('1 500,00 €'))).toBeVisible();
+    const totalRow = screen.getByText('Total du mois').parentElement as HTMLElement;
+    expect(within(totalRow).getByText(euro('1 500,00 €'))).toBeVisible();
     const logement = screen.getByRole('region', { name: 'Logement' });
     expect(within(logement).getByText(euro('4 320,00 €/an lissés'))).toBeVisible();
     const banque = screen.getByRole('region', { name: 'Banque & santé' });

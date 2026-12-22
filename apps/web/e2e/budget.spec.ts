@@ -54,7 +54,7 @@ async function addCharge(
   }
   await page.getByRole('radio', { name: charge.category }).click();
   await page.getByRole('button', { name: 'Enregistrer la charge' }).click();
-  await expect(page.getByRole('heading', { name: 'Charges' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Charges', exact: true })).toBeVisible();
 }
 
 test('deux conjoints mettent en route le foyer et obtiennent leurs virements', async ({

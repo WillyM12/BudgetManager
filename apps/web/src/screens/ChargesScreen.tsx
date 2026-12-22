@@ -13,6 +13,7 @@ import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
 import { useMonth } from '../app/MonthContext';
+import { RepartitionCard } from '../app/RepartitionCard';
 import { Link, useRouter } from '../app/router';
 import ui from '../app/ui.module.css';
 
@@ -84,6 +85,8 @@ export function ChargesScreen() {
         value={segment}
         onChange={setSegment}
       />
+
+      {segment === 'common' && <RepartitionCard month={month} />}
 
       <div
         className={`${ui.card} ${ui.row}`}

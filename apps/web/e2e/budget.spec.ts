@@ -103,11 +103,11 @@ test('deux conjoints mettent en route le foyer et obtiennent leurs virements', a
   await nav(page, 'Revenus').click();
   await fill(page, 'Revenus de Camille', {
     'Salaire versé (€)': '3000',
-    'Net imposable (€)': '2800',
+    'Base de l’impôt prélevé (€)': '2800',
   });
   await fill(page, 'Revenus de Dominique', {
     'Salaire versé (€)': '2000',
-    'Net imposable (€)': '2200',
+    'Base de l’impôt prélevé (€)': '2200',
   });
 
   // 6. Charges : C = 1 500 dont 40 payés par Dominique, perso 200 et 100.

@@ -11,7 +11,7 @@ import {
   type Income,
   type MonthKey,
 } from '@budget/core';
-import { useState, type SyntheticEvent } from 'react';
+import { useId, useState, type SyntheticEvent } from 'react';
 import { useMonthBudget } from '../app/budget';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
@@ -76,6 +76,7 @@ function IncomeForm({
   const initial = (value: number | undefined) => (value === undefined ? '' : toInputValue(value));
   const [salary, setSalary] = useState(initial(entered?.salary));
   const [taxable, setTaxable] = useState(initial(entered?.taxableIncome));
+  const taxHintId = useId();
   const [count, setCount] = useState(
     entered?.mealVoucherCount ? String(entered.mealVoucherCount) : '',
   );
@@ -130,9 +131,11 @@ function IncomeForm({
     value: string,
     set: (v: string) => void,
     inputMode: 'decimal' | 'numeric' = 'decimal',
+    describedBy?: string,
   ) => (
     <TextField
       label={label}
+      describedBy={describedBy}
       value={value}
       inputMode={inputMode}
       onChange={(v) => {
@@ -161,8 +164,13 @@ function IncomeForm({
       )}
       <div className={ui.inline}>
         {field('salary', 'Salaire versé (€)', salary, setSalary)}
-        {field('taxable', 'Net imposable (€)', taxable, setTaxable)}
+        {field('taxable', 'Base de l’impôt prélevé (€)', taxable, setTaxable, 'decimal', taxHintId)}
       </div>
+      <p id={taxHintId} className={ui.sub} style={{ margin: 0 }}>
+        Base de l’impôt : sur la fiche de paie, ligne « Impôt sur le revenu prélevé à la source »,
+        colonne Base. En général le net imposable, sauf pendant un congé indemnisé (maternité,
+        paternité, maladie).
+      </p>
 
       {voucherValue > 0 && (
         <>

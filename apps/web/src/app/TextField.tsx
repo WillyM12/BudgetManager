@@ -3,21 +3,25 @@ import ui from './ui.module.css';
 
 /**
  * Champ de saisie avec étiquette et message d'erreur. L'erreur est hors de
- * l'étiquette (le nom du champ reste stable) et reliée par aria-describedby.
+ * l'étiquette (le nom du champ reste court) et reliée par aria-describedby,
+ * comme l'aide éventuelle, affichée ailleurs (`describedBy` : son id).
  */
 export function TextField({
   label,
   value,
   onChange,
   error,
+  describedBy,
   ...input
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   error?: string | undefined;
+  describedBy?: string | undefined;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
   const errorId = useId();
+  const descriptions = [describedBy, error && errorId].filter(Boolean).join(' ');
   return (
     <div className={ui.fieldGroup}>
       <label className={ui.field}>
@@ -29,7 +33,7 @@ export function TextField({
             onChange(e.target.value);
           }}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : undefined}
+          aria-describedby={descriptions || undefined}
         />
       </label>
       {error && (

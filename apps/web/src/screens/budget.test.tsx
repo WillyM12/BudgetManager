@@ -127,7 +127,9 @@ describe('revenus', () => {
     expect(within(form).getByText(/Pas encore saisi/)).toBeVisible();
 
     await userEvent.type(within(form).getByLabelText('Salaire versé (€)'), '3 100,50');
-    await userEvent.type(within(form).getByLabelText('Net imposable (€)'), '2900');
+    const base = within(form).getByLabelText('Base de l’impôt prélevé (€)');
+    expect(base).toHaveAccessibleDescription(/colonne Base/);
+    await userEvent.type(base, '2900');
     await userEvent.click(within(form).getByRole('button', { name: 'Enregistrer' }));
 
     expect(within(form).getByRole('status')).toHaveTextContent('Revenus de Camille enregistrés');

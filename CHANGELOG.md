@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0](https://github.com/WillyM12/BudgetManager/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Nouveautés
+
+* maison et reconnaissance de dette ([b867136](https://github.com/WillyM12/BudgetManager/commit/b867136dccf22d0bb23537c069fdd3173a5e04c8))
+* maison et reconnaissance de dette ([38bbd93](https://github.com/WillyM12/BudgetManager/commit/38bbd93b3417a9de4dbd0935e9d4093efe9dc38e))
+* **web:** une interface plus visuelle ([5f178fe](https://github.com/WillyM12/BudgetManager/commit/5f178fe51efede2765f3641ad9ff384c829446a0))
+* **web:** une interface plus visuelle ([703a84a](https://github.com/WillyM12/BudgetManager/commit/703a84a9f8284c9e26fa5c22a59a6b9c41729a18))
+
 ## [0.4.0](https://github.com/WillyM12/BudgetManager/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 

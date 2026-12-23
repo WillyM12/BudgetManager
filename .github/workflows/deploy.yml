@@ -126,7 +126,7 @@ jobs:
           node -e '
             const e = process.env;
             console.log(JSON.stringify({
-              EB_APP_ID: e.EB_APP_ID, EB_ASPSP_NAME: e.EB_ASPSP_NAME, EB_ASPSP_COUNTRY: e.EB_ASPSP_COUNTRY, EB_ACCOUNT_IBAN: e.EB_ACCOUNT_IBAN ?? '',
+              EB_APP_ID: e.EB_APP_ID, EB_ASPSP_NAME: e.EB_ASPSP_NAME, EB_ASPSP_COUNTRY: e.EB_ASPSP_COUNTRY, EB_ACCOUNT_IBAN: e.EB_ACCOUNT_IBAN || "",
               EB_PRIVATE_KEY: e.EB_PRIVATE_KEY, FIREBASE_SERVICE_ACCOUNT: e.BANK_SYNC_SERVICE_ACCOUNT,
               FIREBASE_PROJECT_ID: e.FIREBASE_PROJECT_ID, APP_URL: `https://${e.FIREBASE_PROJECT_ID}.web.app`,
             }));' > "$RUNNER_TEMP/worker-secrets.json"

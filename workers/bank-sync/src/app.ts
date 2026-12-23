@@ -6,7 +6,7 @@
  * et la tâche planifiée, qui synchronise tous les foyers connectés.
  */
 import { maskIban } from '@budget/core';
-import { EnableBanking, type EbAccount, type PsuHeaders } from './enablebanking.ts';
+import { EbError, EnableBanking, type EbAccount, type PsuHeaders } from './enablebanking.ts';
 import { Firestore } from './firestore.ts';
 import {
   parseServiceAccount,
@@ -201,6 +201,17 @@ async function sync(deps: Deps, request: Request): Promise<Response> {
   return json(deps.env, result);
 }
 
+/**
+ * Cause d'une erreur, affichable dans l'appli : jamais de secret (clés,
+ * jetons) dans ces messages, seulement l'étape et la réponse du service appelé.
+ */
+function describe(error: unknown): string {
+  if (error instanceof EbError) return `${error.message} ${error.body.slice(0, 300)}`;
+  if (error instanceof Error)
+    return `${error.name === 'Error' ? '' : `${error.name} : `}${error.message}`;
+  return 'inconnue';
+}
+
 export async function handleRequest(
   request: Request,
   deps: Deps,
@@ -219,7 +230,7 @@ export async function handleRequest(
     if (error instanceof HttpError) return json(deps.env, { error: error.message }, error.status);
     console.error(error);
     if (pathname === '/callback') return backToApp(deps.env, 'erreur');
-    return json(deps.env, { error: 'Erreur du service bancaire' }, 502);
+    return json(deps.env, { error: `Erreur du service bancaire : ${describe(error)}` }, 502);
   }
 }
 

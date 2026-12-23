@@ -5,6 +5,7 @@ import styles from './Layout.module.css';
 import { useMonth } from './MonthContext';
 import { Link, useRouter } from './router';
 import ui from './ui.module.css';
+import { WriteErrorNotice } from './WriteErrorNotice';
 
 const TABS = [
   { to: '/', label: 'Accueil', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z' },
@@ -94,6 +95,7 @@ export function Layout({
       </header>
 
       <main className={styles.main}>
+        <WriteErrorNotice />
         {withMonth && <MonthSwitcher />}
         {children}
       </main>

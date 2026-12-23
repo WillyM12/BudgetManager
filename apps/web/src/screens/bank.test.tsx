@@ -1,5 +1,6 @@
 import type { BankConnection, BankTransaction } from '@budget/core';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
+import { reportWriteError } from '../data/writeErrors';
 import userEvent from '@testing-library/user-event';
 import { HID, referenceHousehold, UID_A } from '../test/memoryRepository';
 import { renderApp } from '../test/renderApp';
@@ -262,6 +263,19 @@ describe('classement des opérations', () => {
       within(card).getByRole('button', { name: 'Supprimer la règle « PHARMACIE »' }),
     );
     expect(within(card).getByText(/Aucune règle pour l’instant/)).toBeVisible();
+  });
+});
+
+describe('modification refusée par le serveur', () => {
+  it('s’affiche dans l’appli, et se ferme', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderApp({ repository: household({ connection }), path: '/operations', user: camille });
+    act(() => {
+      reportWriteError({ code: 'permission-denied' });
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Le serveur a refusé cette modification');
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer le message' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

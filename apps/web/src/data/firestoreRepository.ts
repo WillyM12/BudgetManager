@@ -47,6 +47,7 @@ import {
   type DocData,
 } from '@budget/core';
 import { householdFromDoc, pickHousehold } from './converters';
+import { reportingWrites } from './writeErrors';
 import {
   EMPTY_DATA,
   INITIAL_CATEGORIES,
@@ -112,7 +113,7 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
   const household = (hid: string) => doc(db, 'households', hid);
   const sub = (hid: string, name: string) => collection(db, 'households', hid, name);
 
-  return {
+  return reportingWrites({
     bank,
 
     watchHousehold(uid, onChange) {
@@ -298,5 +299,5 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
     newId() {
       return doc(collection(db, 'ids')).id;
     },
-  };
+  });
 }

@@ -1,0 +1,199 @@
+import type { BankTransaction } from './bank.ts';
+import type { Classification } from './classify.ts';
+import type { Category, Charge } from './model.ts';
+import { monthReview } from './review.ts';
+
+const MONTH = '2026-12';
+
+const category = (id: string, order: number): Category => ({
+  id,
+  name: id,
+  order,
+  archived: false,
+});
+const CATEGORIES = [category('courses', 1), category('enfant', 2), category('autre', 3)];
+
+const charge = (id: string, amount: number, extra: Partial<Charge> = {}): Charge => ({
+  id,
+  label: id,
+  categoryId: 'courses',
+  periodicity: 'monthly',
+  owner: 'common',
+  payer: 'joint',
+  versions: [{ from: '2026-01', amount }],
+  ...extra,
+});
+
+const item = (
+  amount: number,
+  classification: Classification,
+  date = `${MONTH}-10`,
+): { transaction: BankTransaction; classification: Classification } => ({
+  transaction: {
+    id: `${date}-${String(amount)}`,
+    date,
+    label: 'OPERATION',
+    amount,
+    currency: 'EUR',
+  },
+  classification,
+});
+const to = (id: string): Classification => ({
+  status: 'manual',
+  target: { kind: 'category', id },
+});
+const toCharge = (id: string): Classification => ({
+  status: 'rule',
+  ruleId: `charge:${id}`,
+  target: { kind: 'charge', id },
+});
+
+describe('bilan du mois', () => {
+  it('compare par catégorie le prévu des charges du compte joint et le dépensé', () => {
+    const review = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [
+        charge('courses', 600),
+        charge('cantine', 80, { categoryId: 'enfant' }),
+        // Prévue, rien dépensé encore : la catégorie apparaît.
+        charge('cadeaux', 50, { categoryId: 'autre' }),
+        // Hors compte joint : charge perso, et charge commune payée directement.
+        charge('perso', 50, { owner: { memberId: 'uid-membre-a' } }),
+        charge('directe', 40, { payer: { memberId: 'uid-membre-b' } }),
+        // Terminée avant le mois : rien de prévu.
+        charge('ancienne', 30, { versions: [{ from: '2026-01', to: '2026-06', amount: 30 }] }),
+      ],
+      items: [
+        item(-412.5, to('courses')),
+        item(-250.3, to('courses')),
+        item(12.8, to('courses')), // remboursement : réduit la dépense
+        item(-80, toCharge('cantine')),
+        item(-25, to('courses'), '2026-11-28'), // autre mois
+      ],
+    });
+
+    expect(review.lines).toEqual([
+      { category: CATEGORIES[0], planned: 600, spent: 650, status: 'over' },
+      { category: CATEGORIES[1], planned: 80, spent: 80, status: 'ok' },
+      { category: CATEGORIES[2], planned: 50, spent: 0, status: 'ok' },
+    ]);
+    expect(review).toMatchObject({ planned: 730, spent: 730, overCount: 1 });
+  });
+
+  it('affiche une catégorie sans budget dès qu’elle a des dépenses', () => {
+    const review = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [charge('courses', 600)],
+      items: [
+        item(-84.27, {
+          status: 'manual',
+          target: {
+            kind: 'split',
+            parts: [
+              { target: { kind: 'category', id: 'courses' }, amount: 64.27 },
+              { target: { kind: 'category', id: 'autre' }, amount: 15 },
+              { target: { kind: 'ignore' }, amount: 5 },
+            ],
+          },
+        }),
+      ],
+    });
+
+    expect(review.lines).toEqual([
+      { category: CATEGORIES[0], planned: 600, spent: 64.27, status: 'ok' },
+      { category: CATEGORIES[2], planned: 0, spent: 15, status: 'unplanned' },
+    ]);
+    expect(review).toMatchObject({ overCount: 1, ignored: 5 });
+  });
+
+  it('écarte les opérations ignorées et compte à part celles à classer', () => {
+    const review = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [],
+      items: [
+        item(1980, { status: 'manual', target: { kind: 'ignore' } }),
+        item(-17.9, { status: 'unclassified' }),
+        item(-38.5, { status: 'unclassified' }),
+        item(-6.4, {
+          status: 'manual',
+          target: {
+            kind: 'split',
+            parts: [{ target: { kind: 'category', id: 'enfant' }, amount: 4.4 }],
+          },
+        }),
+      ],
+    });
+
+    expect(review.ignored).toBe(1980);
+    // Le reste d'une répartition incomplète est à classer, sans compter l'opération deux fois.
+    expect(review.toClassify).toEqual({ count: 2, spent: 58.4 });
+    expect(review.lines).toEqual([
+      { category: CATEGORIES[1], planned: 0, spent: 4.4, status: 'unplanned' },
+    ]);
+  });
+
+  it('suit à part les charges annuelles, lissées dans le budget mais prélevées en une fois', () => {
+    const fonciere = charge('fonciere', 1270, { periodicity: 'yearly', categoryId: 'autre' });
+    const ancienne = charge('ancienne', 300, {
+      periodicity: 'yearly',
+      versions: [{ from: '2025-01', to: '2025-12', amount: 300 }],
+    });
+    const review = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [
+        fonciere,
+        ancienne,
+        charge('cadeaux', 150, { periodicity: 'once', versions: [{ from: MONTH, amount: 150 }] }),
+      ],
+      items: [
+        item(-1270, toCharge('fonciere')),
+        item(-300, toCharge('ancienne')),
+        item(-120, toCharge('cadeaux')),
+      ],
+    });
+
+    expect(review.lines).toEqual([
+      { category: CATEGORIES[0], planned: 150, spent: 120, status: 'ok' },
+    ]);
+    expect(review.yearly).toEqual([
+      { charge: fonciere, yearly: 1270, spent: 1270 },
+      { charge: ancienne, yearly: 0, spent: 300 },
+    ]);
+  });
+
+  it('regroupe en fin de liste ce qui vise une catégorie ou une charge disparue', () => {
+    const review = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [charge('orpheline', 20, { categoryId: 'supprimee' })],
+      items: [
+        item(-10, to('supprimee')),
+        item(-5, toCharge('supprimee')),
+        item(-30, to('enfant')),
+        // Remboursement sans budget : la catégorie reste dans les clous.
+        item(4, to('courses')),
+      ],
+    });
+
+    expect(review.lines).toEqual([
+      { category: CATEGORIES[0], planned: 0, spent: -4, status: 'ok' },
+      { category: CATEGORIES[1], planned: 0, spent: 30, status: 'unplanned' },
+      { category: null, planned: 20, spent: 15, status: 'ok' },
+    ]);
+  });
+
+  it('ne garde pas une catégorie dont les mouvements s’annulent', () => {
+    const review = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [],
+      items: [item(-20, to('autre')), item(20, to('autre'))],
+    });
+    expect(review.lines).toEqual([]);
+    expect(review).toMatchObject({ planned: 0, spent: 0, overCount: 0 });
+  });
+});

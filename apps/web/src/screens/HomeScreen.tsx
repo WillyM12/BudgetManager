@@ -6,6 +6,7 @@ import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
 import { useMonth } from '../app/MonthContext';
+import { useMonthReview } from '../app/review';
 import { useRepository } from '../app/RepositoryContext';
 import { Link } from '../app/router';
 import { Avatar, Hero, IconBadge, MemberSplit } from '../app/Visuals';
@@ -78,9 +79,39 @@ function ReadyHome({
         </Link>
       </section>
 
+      <ReviewCard />
       <ToClassifyCard />
       <AlertsCard alerts={alerts} />
     </>
+  );
+}
+
+/** Résumé du bilan du mois : dépensé face au prévu (spec §5.4). */
+function ReviewCard() {
+  const { month } = useMonth();
+  const { data } = useHousehold();
+  const review = useMonthReview(month);
+  if (data.transactions.length === 0) return null;
+  return (
+    <section className={ui.card} aria-labelledby="bilan">
+      <h2 id="bilan" className={ui.label}>
+        Bilan du mois
+      </h2>
+      <div className={ui.row}>
+        <span>
+          <span className={`${ui.big} ${ui.amount}`}>{formatEuro(review.spent)}</span>{' '}
+          <span className={ui.sub}>dépensés sur {formatEuro(review.planned)} prévus</span>
+        </span>
+      </div>
+      <p className={review.overCount > 0 ? ui.warning : ui.sub} style={{ margin: 0 }}>
+        {review.overCount === 0
+          ? 'Toutes les catégories sont dans le budget.'
+          : `${String(review.overCount)} catégorie${review.overCount > 1 ? 's' : ''} au-delà du budget.`}
+      </p>
+      <Link to="/bilan" className={ui.secondary}>
+        Voir le bilan
+      </Link>
+    </section>
   );
 }
 

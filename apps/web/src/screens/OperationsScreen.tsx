@@ -91,6 +91,9 @@ export function OperationsScreen() {
           {all.length} opération{all.length > 1 ? 's' : ''}
         </span>
       </Hero>
+      <Link to="/bilan" className={ui.secondary}>
+        Voir le bilan par catégorie
+      </Link>
 
       <div className={styles.sync}>
         <p className={ui.sub}>

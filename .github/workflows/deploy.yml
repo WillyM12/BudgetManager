@@ -105,6 +105,7 @@ jobs:
 
       # 5. Service de synchronisation bancaire, s'il est configuré pour l'environnement.
       #    Configuration et secrets passent par un fichier temporaire, jamais par la ligne de commande.
+      #    Les variables s'affichent dans les journaux, publics : banque et IBAN sont des secrets.
       - name: Service de synchronisation bancaire
         if: steps.config.outputs.ok == 'true' && vars.EB_APP_ID != ''
         working-directory: workers/bank-sync
@@ -113,9 +114,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WORKER_NAME: ${{ inputs.environment == 'production' && 'bank-sync' || 'bank-sync-dev' }}
           EB_APP_ID: ${{ vars.EB_APP_ID }}
-          EB_ASPSP_NAME: ${{ vars.EB_ASPSP_NAME }}
+          EB_ASPSP_NAME: ${{ secrets.EB_ASPSP_NAME || vars.EB_ASPSP_NAME }}
           EB_ASPSP_COUNTRY: ${{ vars.EB_ASPSP_COUNTRY }}
-          EB_ACCOUNT_IBAN: ${{ vars.EB_ACCOUNT_IBAN }}
+          EB_ACCOUNT_IBAN: ${{ secrets.EB_ACCOUNT_IBAN }}
           EB_PRIVATE_KEY: ${{ secrets.EB_PRIVATE_KEY }}
           BANK_SYNC_SERVICE_ACCOUNT: ${{ secrets.BANK_SYNC_SERVICE_ACCOUNT }}
         run: |
@@ -126,7 +127,7 @@ jobs:
           node -e '
             const e = process.env;
             console.log(JSON.stringify({
-              EB_APP_ID: e.EB_APP_ID, EB_ASPSP_NAME: e.EB_ASPSP_NAME, EB_ASPSP_COUNTRY: e.EB_ASPSP_COUNTRY, EB_ACCOUNT_IBAN: e.EB_ACCOUNT_IBAN ?? '',
+              EB_APP_ID: e.EB_APP_ID, EB_ASPSP_NAME: e.EB_ASPSP_NAME, EB_ASPSP_COUNTRY: e.EB_ASPSP_COUNTRY, EB_ACCOUNT_IBAN: e.EB_ACCOUNT_IBAN || "",
               EB_PRIVATE_KEY: e.EB_PRIVATE_KEY, FIREBASE_SERVICE_ACCOUNT: e.BANK_SYNC_SERVICE_ACCOUNT,
               FIREBASE_PROJECT_ID: e.FIREBASE_PROJECT_ID, APP_URL: `https://${e.FIREBASE_PROJECT_ID}.web.app`,
             }));' > "$RUNNER_TEMP/worker-secrets.json"

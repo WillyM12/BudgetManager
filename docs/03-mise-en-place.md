@@ -117,13 +117,14 @@ Sans ces réglages, l'environnement se déploie sans synchronisation : l'appli l
 | Type | Nom | Valeur |
 |---|---|---|
 | Variable | `EB_APP_ID` | identifiant de l'application Enable Banking |
-| Variable | `EB_ASPSP_NAME` | nom exact de la banque, tel qu'Enable Banking l'affiche |
+| Secret | `EB_ASPSP_NAME` | nom exact de la banque, tel qu'Enable Banking l'affiche (une variable suffit pour la banque fictive de la recette) |
 | Variable | `EB_ASPSP_COUNTRY` | pays de la banque (ex. `FR`) |
-| Variable | `EB_ACCOUNT_IBAN` | IBAN du compte joint, si plusieurs comptes sont autorisés à la banque |
+| Secret | `EB_ACCOUNT_IBAN` | IBAN du compte joint, si plusieurs comptes sont autorisés à la banque |
 | Variable | `BANK_SYNC_URL` | `https://bank-sync[-dev].<sous-domaine>.workers.dev` |
 | Secret | `EB_PRIVATE_KEY` | contenu complet du fichier `.pem` |
 | Secret | `BANK_SYNC_SERVICE_ACCOUNT` | contenu du fichier JSON de l'étape 3 |
 
+   Les variables s'affichent en clair dans les journaux des Actions, publics pour un dépôt public : tout ce qui est personnel (banque, IBAN) va dans un secret.
 5. Redéployer l'environnement (voir « Redéployer une version »), puis, dans l'appli : **Réglages → Compte joint → Relier le compte joint**.
 
 ## 7. Vérification

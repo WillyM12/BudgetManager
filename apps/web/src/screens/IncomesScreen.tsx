@@ -25,9 +25,11 @@ import visuals from '../app/Visuals.module.css';
 
 export function IncomesScreen() {
   const { month } = useMonth();
-  const { members } = useHousehold();
+  const { members, data } = useHousehold();
   const budget = useMonthBudget(month);
   const salaryMonth = salaryMonthOfBudget(month);
+  // Taux individualisés : pas de compensation d'impôt, la base ne sert à rien.
+  const needsTaxBase = valueAt(data.householdSettings, month)?.taxMode !== 'individual';
 
   // Badge « plus haut revenu », recalculé chaque mois (spec §2).
   const highest =
@@ -57,15 +59,27 @@ export function IncomesScreen() {
           Le salaire versé en {formatMonth(salaryMonth)} finance le budget de {formatMonth(month)}.
           Les charges communes et l’épargne se partagent au prorata de ces revenus.
         </p>
+        {!needsTaxBase && (
+          <p className={ui.sub}>
+            En taux individualisés, chacun paie son propre impôt : la base de l’impôt n’est pas
+            demandée.
+          </p>
+        )}
       </section>
-      <div className={ui.alert} style={{ alignItems: 'flex-start' }}>
-        <IconBadge name="info" color="var(--color-accent)" background="var(--color-accent-tint)" />
-        <p id={taxHintId} className={ui.sub}>
-          Base de l’impôt : sur la fiche de paie, ligne « Impôt sur le revenu prélevé à la source »,
-          colonne Base. En général le net imposable, sauf pendant un congé indemnisé (maternité,
-          paternité, maladie).
-        </p>
-      </div>
+      {needsTaxBase && (
+        <div className={ui.alert} style={{ alignItems: 'flex-start' }}>
+          <IconBadge
+            name="info"
+            color="var(--color-accent)"
+            background="var(--color-accent-tint)"
+          />
+          <p id={taxHintId} className={ui.sub}>
+            Base de l’impôt : sur la fiche de paie, ligne « Impôt sur le revenu prélevé à la source
+            », colonne Base. En général le net imposable, sauf pendant un congé indemnisé
+            (maternité, paternité, maladie).
+          </p>
+        </div>
+      )}
       {members.map((member) => (
         <IncomeForm
           key={`${member.id}-${salaryMonth}`}
@@ -73,7 +87,7 @@ export function IncomesScreen() {
           budgetMonth={month}
           salaryMonth={salaryMonth}
           highest={highest === member.id}
-          taxHintId={taxHintId}
+          taxHintId={needsTaxBase ? taxHintId : null}
         />
       ))}
     </Layout>
@@ -91,7 +105,8 @@ function IncomeForm({
   budgetMonth: MonthKey;
   salaryMonth: MonthKey;
   highest: boolean;
-  taxHintId: string;
+  /** Absent en taux individualisés : la base de l'impôt n'est pas demandée. */
+  taxHintId: string | null;
 }) {
   const repository = useRepository();
   const { household, data } = useHousehold();
@@ -127,7 +142,8 @@ function IncomeForm({
     event.preventDefault();
     const next: Record<string, string> = {};
     const salaryParsed = parseAmount(salary);
-    const taxableParsed = parseAmount(taxable);
+    // Sans base demandée, la valeur déjà enregistrée est gardée telle quelle.
+    const taxableParsed = taxHintId === null ? (entered?.taxableIncome ?? 0) : parseAmount(taxable);
     if (salaryParsed === null || salaryParsed < 0) next.salary = 'Montant invalide.';
     if (taxableParsed === null || taxableParsed < 0) next.taxable = 'Montant invalide.';
     if (!Number.isInteger(countValue) || countValue < 0) next.count = 'Nombre entier attendu.';
@@ -197,7 +213,15 @@ function IncomeForm({
       )}
       <div className={ui.inline}>
         {field('salary', 'Salaire versé (€)', salary, setSalary)}
-        {field('taxable', 'Base de l’impôt prélevé (€)', taxable, setTaxable, 'decimal', taxHintId)}
+        {taxHintId !== null &&
+          field(
+            'taxable',
+            'Base de l’impôt prélevé (€)',
+            taxable,
+            setTaxable,
+            'decimal',
+            taxHintId,
+          )}
       </div>
 
       {voucherValue > 0 && (

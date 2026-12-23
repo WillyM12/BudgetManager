@@ -184,6 +184,57 @@ describe('revenus', () => {
     });
   });
 
+  it('ne demande pas la base de l’impôt en taux individualisés, et garde celle déjà saisie', async () => {
+    const repository = referenceHousehold();
+    const data = repository.data.get(HID);
+    if (data) {
+      repository.data.set(HID, {
+        ...data,
+        householdSettings: [
+          ...data.householdSettings,
+          {
+            from: '2026-12',
+            householdTaxRate: 0.048,
+            loanPayment: 1400,
+            commonSavings: 200,
+            taxMode: 'individual',
+          },
+        ],
+      });
+    }
+    renderApp({ repository, path: '/revenus', user: camille });
+
+    expect(screen.getByText(/la base de l’impôt n’est pas demandée/)).toBeVisible();
+    expect(screen.queryByText(/colonne Base/)).toBeNull();
+    const form = screen.getByRole('form', { name: 'Revenus de Camille' });
+    expect(within(form).queryByLabelText('Base de l’impôt prélevé (€)')).toBeNull();
+
+    const salary = within(form).getByLabelText('Salaire versé (€)');
+    await userEvent.clear(salary);
+    await userEvent.type(salary, '3200');
+    await userEvent.click(within(form).getByRole('button', { name: 'Enregistrer' }));
+    expect(repository.data.get(HID)?.incomes).toContainEqual({
+      memberId: UID_A,
+      month: '2026-11',
+      salary: 3200,
+      taxableIncome: 2800,
+      mealVoucherCount: 0,
+    });
+
+    // Un mois sans saisie : base à 0, sans effet sur le calcul.
+    await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }));
+    const next = screen.getByRole('form', { name: 'Revenus de Camille' });
+    await userEvent.type(within(next).getByLabelText('Salaire versé (€)'), '3100');
+    await userEvent.click(within(next).getByRole('button', { name: 'Enregistrer' }));
+    expect(repository.data.get(HID)?.incomes).toContainEqual({
+      memberId: UID_A,
+      month: '2026-12',
+      salary: 3100,
+      taxableIncome: 0,
+      mealVoucherCount: 0,
+    });
+  });
+
   it('refuse une saisie invalide', async () => {
     renderApp({ repository: referenceHousehold(), path: '/revenus', user: camille });
     const form = screen.getByRole('form', { name: 'Revenus de Dominique' });

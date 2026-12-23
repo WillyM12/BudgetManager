@@ -150,8 +150,12 @@ async function callback(deps: Deps, request: Request, ctx: ExecutionContext): Pr
   if (!code || params.get('error')) return backToApp(env, 'refus');
 
   const session = await bank.createSession(code);
+  if (session.accounts.length === 0) return backToApp(env, 'aucun-compte');
   const account = pickAccount(session.accounts, env.EB_ACCOUNT_IBAN);
-  if (!account) return backToApp(env, 'aucun-compte');
+  if (!account) {
+    console.error(`IBAN configuré absent des ${String(session.accounts.length)} comptes autorisés`);
+    return backToApp(env, 'autre-compte');
+  }
   const validUntil = session.access?.valid_until ?? new Date(now() + 90 * 86_400_000).toISOString();
   const hid = stored.hid;
   await db.commit([
@@ -187,12 +191,12 @@ async function callback(deps: Deps, request: Request, ctx: ExecutionContext): Pr
 const compact = (iban: string | null | undefined) => (iban ?? '').replace(/\s/g, '').toUpperCase();
 
 /**
- * Compte joint parmi les comptes autorisés : celui de l'IBAN configuré, sinon
- * le seul compte autorisé. Plusieurs comptes sans IBAN configuré : aucun.
+ * Compte joint parmi les comptes autorisés : celui de l'IBAN configuré
+ * (obligatoire en production, voir deploy.yml), sinon le premier.
  */
 export function pickAccount(accounts: readonly EbAccount[], iban: string | undefined) {
   if (iban) return accounts.find((a) => compact(a.account_id?.iban) === compact(iban));
-  return accounts.length === 1 ? accounts[0] : undefined;
+  return accounts[0];
 }
 
 async function sync(deps: Deps, request: Request): Promise<Response> {

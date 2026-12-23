@@ -123,6 +123,10 @@ jobs:
           for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID EB_ASPSP_NAME EB_ASPSP_COUNTRY EB_PRIVATE_KEY BANK_SYNC_SERVICE_ACCOUNT; do
             if [ -z "${!v}" ]; then echo "::error::$v manquant pour $TARGET (voir docs/03-mise-en-place.md)."; exit 1; fi
           done
+          # Plusieurs comptes peuvent être autorisés à la banque : en production, le compte joint est désigné.
+          if [ "$TARGET" = production ] && [ -z "$EB_ACCOUNT_IBAN" ]; then
+            echo "::error::Secret EB_ACCOUNT_IBAN manquant pour la production."; exit 1
+          fi
           umask 077
           node -e '
             const e = process.env;

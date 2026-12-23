@@ -119,7 +119,7 @@ Sans ces réglages, l'environnement se déploie sans synchronisation : l'appli l
 | Variable | `EB_APP_ID` | identifiant de l'application Enable Banking |
 | Secret | `EB_ASPSP_NAME` | nom exact de la banque, tel qu'Enable Banking l'affiche (une variable suffit pour la banque fictive de la recette) |
 | Variable | `EB_ASPSP_COUNTRY` | pays de la banque (ex. `FR`) |
-| Secret | `EB_ACCOUNT_IBAN` | IBAN du compte joint, si plusieurs comptes sont autorisés à la banque |
+| Secret | `EB_ACCOUNT_IBAN` | IBAN du compte joint ; obligatoire en production. Sans lui (recette), le premier compte autorisé est synchronisé |
 | Variable | `BANK_SYNC_URL` | `https://bank-sync[-dev].<sous-domaine>.workers.dev` |
 | Secret | `EB_PRIVATE_KEY` | contenu complet du fichier `.pem` |
 | Secret | `BANK_SYNC_SERVICE_ACCOUNT` | contenu du fichier JSON de l'étape 3 |

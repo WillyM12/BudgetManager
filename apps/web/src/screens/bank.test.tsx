@@ -266,6 +266,80 @@ describe('classement des opérations', () => {
   });
 });
 
+describe('bilan du mois', () => {
+  const month = () =>
+    household({
+      connection,
+      transactions: [
+        {
+          ...tx('a', '2026-12-03', 'CB SUPERMARCHE', -1180),
+          manual: { kind: 'category', id: 'cat-1' },
+        },
+        {
+          ...tx('b', '2026-12-04', 'PRLV ENERGIE', -4320),
+          manual: { kind: 'charge', id: 'energie' },
+        },
+        tx('c', '2026-12-08', 'CB PHARMACIE', -17.9),
+        { ...tx('d', '2026-12-02', 'VIR CAMILLE', 1980), manual: { kind: 'ignore' } },
+        {
+          ...tx('e', '2026-12-10', 'CB SUPERMARCHE', -84.27),
+          manual: {
+            kind: 'split',
+            parts: [
+              { target: { kind: 'category', id: 'cat-2' }, amount: 64.27 },
+              { target: { kind: 'ignore' }, amount: 20 },
+            ],
+          },
+        },
+      ],
+    });
+
+  it('compare par catégorie le dépensé au prévu, et montre le reste à part', () => {
+    renderApp({ repository: month(), path: '/bilan', user: camille });
+
+    const hero = screen.getByRole('region', { name: 'Dépensé ce mois' });
+    expect(within(hero).getByText(euro('1 244,27 €'))).toBeVisible();
+    expect(within(hero).getByText(euro('Prévu : 1 100,00 €'))).toBeVisible();
+    expect(within(hero).getByText(/2 catégories au-delà/)).toBeVisible();
+
+    const lines = within(screen.getByRole('region', { name: 'Par catégorie' }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+    expect(lines).toEqual([
+      expect.stringMatching(/^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé$/),
+      expect.stringMatching(/^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget$/),
+    ]);
+
+    const yearly = screen.getByRole('region', { name: 'Charges annuelles prélevées' });
+    expect(within(yearly).getByText('Énergie')).toBeVisible();
+    expect(within(yearly).getByText(euro('/ 4 320,00 € par an'))).toBeVisible();
+
+    const aside = screen.getByRole('region', { name: 'Hors bilan' });
+    expect(within(aside).getByRole('link', { name: '1 opération à classer' })).toHaveAttribute(
+      'href',
+      '/operations?filtre=a-classer',
+    );
+    expect(within(aside).getByText(euro('2 000,00 €'))).toBeVisible();
+  });
+
+  it('s’affiche par catégorie sur l’accueil', async () => {
+    renderApp({ repository: month(), path: '/', user: camille });
+    const card = screen.getByRole('region', { name: 'Bilan du mois' });
+    expect(within(card).getByText(euro('dépensés sur 1 100,00 € prévus'))).toBeVisible();
+    expect(within(card).getByText('2 catégories au-delà du budget.')).toBeVisible();
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé$/),
+      expect.stringMatching(/^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget$/),
+    ]);
+    await userEvent.click(within(card).getByRole('link', { name: 'Voir le bilan complet' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Bilan du mois' })).toBeVisible();
+  });
+});
+
 describe('modification refusée par le serveur', () => {
   it('s’affiche dans l’appli, et se ferme', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

@@ -11,6 +11,14 @@
   --color-accent-strong: #0f5e57;
   --color-warning: #b3400f;
   --color-warning-tint: #fdf0e8;
+  /* Statuts du bilan : toujours accompagnés d'un libellé. */
+  --color-status-ok: #0f766e;
+  --color-status-ok-tint: #e8f3f1;
+  --color-status-caution: #a15c07;
+  --color-status-caution-fill: #d97706;
+  --color-status-caution-tint: #fef3c7;
+  --color-status-over: #b42318;
+  --color-status-over-tint: #fdecea;
   --color-member-1: #1d4ed8;
   --color-member-1-tint: #eef3fd;
   --color-member-2: #9a3412;

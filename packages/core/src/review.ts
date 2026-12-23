@@ -1,0 +1,149 @@
+/**
+ * Bilan du mois (docs/01-specification.md §5.4) : par catégorie, ce qui a été
+ * dépensé sur le compte joint face au budget prévu.
+ *
+ * - Prévu : charges communes payées par le compte joint, mensuelles ou
+ *   ponctuelles du mois.
+ * - Dépensé : opérations du mois, parts de répartition comprises. Une charge
+ *   compte dans sa catégorie ; un crédit (remboursement) réduit la dépense.
+ *   Les opérations et parts ignorées ne comptent pas.
+ * - Les charges annuelles sont lissées dans le budget mais prélevées en une
+ *   fois : elles sont suivies à part, pour ne pas faire « dépasser » leur
+ *   catégorie le mois du prélèvement.
+ * - Une catégorie sans budget prévu (« Autre ») apparaît dès qu'elle a des
+ *   dépenses.
+ */
+import type { BankTransaction } from './bank.ts';
+import { allocations, type Classification } from './classify.ts';
+import type { Category, Charge } from './model.ts';
+import type { MonthKey } from './month.ts';
+import { chargeAmountAt, chargeVersionAt } from './versions.ts';
+
+export interface ReviewInput {
+  readonly month: MonthKey;
+  readonly categories: readonly Category[];
+  readonly charges: readonly Charge[];
+  readonly items: readonly {
+    readonly transaction: BankTransaction;
+    readonly classification: Classification;
+  }[];
+}
+
+/**
+ * Dans le budget, proche de la limite (à partir de `REVIEW_WARNING_RATIO` du
+ * prévu), au-delà, ou dépensé sans budget prévu.
+ */
+export type ReviewStatus = 'ok' | 'warning' | 'over' | 'unplanned';
+
+/** Part du budget à partir de laquelle une catégorie est « à surveiller ». */
+export const REVIEW_WARNING_RATIO = 0.8;
+
+export interface ReviewLine {
+  /** Catégorie ; `null` pour une destination disparue (catégorie ou charge supprimée). */
+  readonly category: Category | null;
+  readonly planned: number;
+  /** Dépense nette : débits moins remboursements. */
+  readonly spent: number;
+  readonly status: ReviewStatus;
+}
+
+export interface YearlyPayment {
+  readonly charge: Charge;
+  /** Montant annuel prévu. */
+  readonly yearly: number;
+  /** Payé ce mois-ci, net. */
+  readonly spent: number;
+}
+
+export interface MonthReview {
+  readonly lines: readonly ReviewLine[];
+  readonly planned: number;
+  readonly spent: number;
+  /** Catégories au-delà de leur budget, ou dépensées sans budget. */
+  readonly overCount: number;
+  readonly yearly: readonly YearlyPayment[];
+  /** Opérations du mois pas encore classées, et leur dépense nette. */
+  readonly toClassify: { readonly count: number; readonly spent: number };
+  /** Montant écarté du bilan (opérations et parts ignorées), en valeur absolue. */
+  readonly ignored: number;
+}
+
+const cents = (amount: number) => Math.round(amount * 100);
+
+/** Charge prise en compte dans le bilan du compte joint. */
+const isJointCharge = (charge: Charge) => charge.owner === 'common' && charge.payer === 'joint';
+
+function statusOf(planned: number, spent: number): ReviewStatus {
+  if (spent > planned) return planned === 0 ? 'unplanned' : 'over';
+  return planned > 0 && spent >= planned * REVIEW_WARNING_RATIO ? 'warning' : 'ok';
+}
+
+export function monthReview({ month, categories, charges, items }: ReviewInput): MonthReview {
+  const categoryById = new Map(categories.map((c) => [c.id, c]));
+  const chargeById = new Map(charges.map((c) => [c.id, c]));
+  // Montants en centimes, par catégorie (clé '' : destination disparue).
+  const planned = new Map<string, number>();
+  const spent = new Map<string, number>();
+  const yearlySpent = new Map<Charge, number>();
+  const add = <K>(map: Map<K, number>, key: K, amount: number) =>
+    map.set(key, (map.get(key) ?? 0) + amount);
+  const known = (categoryId: string) => (categoryById.has(categoryId) ? categoryId : '');
+
+  for (const charge of charges) {
+    if (!isJointCharge(charge) || charge.periodicity === 'yearly') continue;
+    const amount = cents(chargeAmountAt(charge, month));
+    if (amount !== 0) add(planned, known(charge.categoryId), amount);
+  }
+
+  let ignored = 0;
+  let toClassifyCount = 0;
+  let toClassifySpent = 0;
+  for (const { transaction, classification } of items) {
+    if (!transaction.date.startsWith(`${month}-`)) continue;
+    if (classification.status === 'unclassified') toClassifyCount += 1;
+    for (const { target, amount } of allocations(transaction, classification)) {
+      // Dépense positive : un débit est négatif sur le compte.
+      const expense = -cents(amount);
+      if (target === null) {
+        toClassifySpent += expense;
+      } else if (target.kind === 'ignore') {
+        ignored += Math.abs(expense);
+      } else if (target.kind === 'category') {
+        add(spent, known(target.id), expense);
+      } else {
+        const charge = chargeById.get(target.id);
+        if (charge?.periodicity === 'yearly') add(yearlySpent, charge, expense);
+        else add(spent, charge ? known(charge.categoryId) : '', expense);
+      }
+    }
+  }
+
+  const order = (key: string) => categoryById.get(key)?.order ?? Number.MAX_SAFE_INTEGER;
+  const lines = [...new Set([...planned.keys(), ...spent.keys()])]
+    .map((key) => ({ key, p: planned.get(key) ?? 0, s: spent.get(key) ?? 0 }))
+    .filter(({ p, s }) => p !== 0 || s !== 0)
+    .toSorted((a, b) => order(a.key) - order(b.key))
+    .map(({ key, p, s }): ReviewLine => ({
+      category: categoryById.get(key) ?? null,
+      planned: p / 100,
+      spent: s / 100,
+      status: statusOf(p, s),
+    }));
+
+  const yearly = [...yearlySpent].map(([charge, amount]): YearlyPayment => ({
+    charge,
+    // 0 pour une charge terminée qui est encore prélevée.
+    yearly: chargeVersionAt(charge, month)?.amount ?? 0,
+    spent: amount / 100,
+  }));
+
+  return {
+    lines,
+    planned: lines.reduce((sum, l) => sum + cents(l.planned), 0) / 100,
+    spent: lines.reduce((sum, l) => sum + cents(l.spent), 0) / 100,
+    overCount: lines.filter((l) => l.status === 'over' || l.status === 'unplanned').length,
+    yearly,
+    toClassify: { count: toClassifyCount, spent: toClassifySpent / 100 },
+    ignored: ignored / 100,
+  };
+}

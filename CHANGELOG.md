@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.7.0](https://github.com/WillyM12/BudgetManager/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+
+### Nouveautés
+
+* **banque:** bilan du mois par catégorie ([a9b02e8](https://github.com/WillyM12/BudgetManager/commit/a9b02e8e0a8b8f2f1979414675b0822fbbc49895))
+* **banque:** bilan du mois par catégorie ([a25b2f9](https://github.com/WillyM12/BudgetManager/commit/a25b2f9da6b3f26455b4c7cc6060da70b42fb274))
+* **banque:** bilan par catégorie sur l'accueil ([7c95888](https://github.com/WillyM12/BudgetManager/commit/7c958886b9e1f2dd96adc991f0e8e9b4920dba2c))
+* **banque:** classement des opérations par règles et « À classer » ([e58920e](https://github.com/WillyM12/BudgetManager/commit/e58920e17eeaf6405c3d29f98e62598b1d36349e))
+* **banque:** classement des opérations par règles et « À classer » ([0b2c4fe](https://github.com/WillyM12/BudgetManager/commit/0b2c4fe01600da3e2f02c3e6660124687fdd8340))
+* **banque:** montants de chaque part dans l'étiquette d'une répartition ([d9924a1](https://github.com/WillyM12/BudgetManager/commit/d9924a19def2a64b1bee52a02ded892a2c4f9af6))
+* **banque:** part ignorée dans la répartition d'une opération ([8f8025e](https://github.com/WillyM12/BudgetManager/commit/8f8025ebab6df61df21bf0eb87f88e4bd5acf359))
+* **banque:** rapprochement des virements des membres ([ed48ee7](https://github.com/WillyM12/BudgetManager/commit/ed48ee7d4b7cd7cc354345de410b703d886b70f9))
+* **banque:** rapprochement des virements des membres ([aa8d786](https://github.com/WillyM12/BudgetManager/commit/aa8d7869ce9c04e9c780fa3546ab298ab3a3676b))
+* **banque:** répartition d'une opération entre plusieurs catégories ([a012fd4](https://github.com/WillyM12/BudgetManager/commit/a012fd4e82730ac0dc74b6bae22fc3fc3ba9b60c))
+* **banque:** répartition d'une opération entre plusieurs catégories ([dee4999](https://github.com/WillyM12/BudgetManager/commit/dee499999167a87dbe543114af00109d9ae3301a))
+* **banque:** statut en couleur dans le bilan ([e992b2e](https://github.com/WillyM12/BudgetManager/commit/e992b2e9bd73efa412b6fd7edad609d2c83e5f16))
+* **revenus:** pas de base de l'impôt en taux individualisés ([39c90c7](https://github.com/WillyM12/BudgetManager/commit/39c90c7832cc3524ad7367334ee1f4690601e00c))
+* **revenus:** pas de base de l'impôt en taux individualisés ([6ed17f0](https://github.com/WillyM12/BudgetManager/commit/6ed17f0fdbae835008377a875443c1b85db47b1b))
+* **web:** avertir quand le serveur refuse une modification ([fe89504](https://github.com/WillyM12/BudgetManager/commit/fe8950455515c921c4e66a02b23faf6cf5f33983))
+
+
+### Corrections
+
+* **web:** bandeau de mise à jour au-dessus de la barre d'onglets ([e8a6c99](https://github.com/WillyM12/BudgetManager/commit/e8a6c99ca3d158f20477972905fc298a5573c401))
+
 ## [0.6.0](https://github.com/WillyM12/BudgetManager/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 

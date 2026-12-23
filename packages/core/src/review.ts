@@ -29,8 +29,14 @@ export interface ReviewInput {
   }[];
 }
 
-/** Dans le budget, au-delà, ou sans budget prévu. */
-export type ReviewStatus = 'ok' | 'over' | 'unplanned';
+/**
+ * Dans le budget, proche de la limite (à partir de `REVIEW_WARNING_RATIO` du
+ * prévu), au-delà, ou dépensé sans budget prévu.
+ */
+export type ReviewStatus = 'ok' | 'warning' | 'over' | 'unplanned';
+
+/** Part du budget à partir de laquelle une catégorie est « à surveiller ». */
+export const REVIEW_WARNING_RATIO = 0.8;
 
 export interface ReviewLine {
   /** Catégorie ; `null` pour une destination disparue (catégorie ou charge supprimée). */
@@ -68,8 +74,8 @@ const cents = (amount: number) => Math.round(amount * 100);
 const isJointCharge = (charge: Charge) => charge.owner === 'common' && charge.payer === 'joint';
 
 function statusOf(planned: number, spent: number): ReviewStatus {
-  if (spent <= planned) return 'ok';
-  return planned === 0 ? 'unplanned' : 'over';
+  if (spent > planned) return planned === 0 ? 'unplanned' : 'over';
+  return planned > 0 && spent >= planned * REVIEW_WARNING_RATIO ? 'warning' : 'ok';
 }
 
 export function monthReview({ month, categories, charges, items }: ReviewInput): MonthReview {
@@ -135,7 +141,7 @@ export function monthReview({ month, categories, charges, items }: ReviewInput):
     lines,
     planned: lines.reduce((sum, l) => sum + cents(l.planned), 0) / 100,
     spent: lines.reduce((sum, l) => sum + cents(l.spent), 0) / 100,
-    overCount: lines.filter((l) => l.status !== 'ok').length,
+    overCount: lines.filter((l) => l.status === 'over' || l.status === 'unplanned').length,
     yearly,
     toClassify: { count: toClassifyCount, spent: toClassifySpent / 100 },
     ignored: ignored / 100,

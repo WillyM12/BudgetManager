@@ -306,8 +306,8 @@ describe('bilan du mois', () => {
       .getAllByRole('listitem')
       .map((li) => li.textContent);
     expect(lines).toEqual([
-      expect.stringMatching(/^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€$/),
-      expect.stringMatching(/^Enfant64,27\s€ \/ 0,00\s€Sans budget prévu$/),
+      expect.stringMatching(/^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé$/),
+      expect.stringMatching(/^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget$/),
     ]);
 
     const yearly = screen.getByRole('region', { name: 'Charges annuelles prélevées' });
@@ -332,8 +332,8 @@ describe('bilan du mois', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual([
-      expect.stringMatching(/^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€$/),
-      expect.stringMatching(/^Enfant64,27\s€ \/ 0,00\s€Sans budget prévu$/),
+      expect.stringMatching(/^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé$/),
+      expect.stringMatching(/^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget$/),
     ]);
     await userEvent.click(within(card).getByRole('link', { name: 'Voir le bilan complet' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Bilan du mois' })).toBeVisible();

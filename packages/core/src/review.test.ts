@@ -75,7 +75,7 @@ describe('bilan du mois', () => {
 
     expect(review.lines).toEqual([
       { category: CATEGORIES[0], planned: 600, spent: 650, status: 'over' },
-      { category: CATEGORIES[1], planned: 80, spent: 80, status: 'ok' },
+      { category: CATEGORIES[1], planned: 80, spent: 80, status: 'warning' },
       { category: CATEGORIES[2], planned: 50, spent: 0, status: 'ok' },
     ]);
     expect(review).toMatchObject({ planned: 730, spent: 730, overCount: 1 });
@@ -157,7 +157,7 @@ describe('bilan du mois', () => {
     });
 
     expect(review.lines).toEqual([
-      { category: CATEGORIES[0], planned: 150, spent: 120, status: 'ok' },
+      { category: CATEGORIES[0], planned: 150, spent: 120, status: 'warning' },
     ]);
     expect(review.yearly).toEqual([
       { charge: fonciere, yearly: 1270, spent: 1270 },
@@ -184,6 +184,18 @@ describe('bilan du mois', () => {
       { category: CATEGORIES[1], planned: 0, spent: 30, status: 'unplanned' },
       { category: null, planned: 20, spent: 15, status: 'ok' },
     ]);
+  });
+
+  it('signale une catégorie à partir de 80 % de son budget', () => {
+    const review = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [charge('courses', 100), charge('cantine', 100, { categoryId: 'enfant' })],
+      items: [item(-79.99, to('courses')), item(-80, to('enfant'))],
+    });
+    expect(review.lines.map((l) => l.status)).toEqual(['ok', 'warning']);
+    // « Attention » n'est pas un dépassement.
+    expect(review.overCount).toBe(0);
   });
 
   it('ne garde pas une catégorie dont les mouvements s’annulent', () => {

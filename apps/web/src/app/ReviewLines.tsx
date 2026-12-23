@@ -1,20 +1,26 @@
-import { formatEuro, type ReviewLine } from '@budget/core';
+import { formatEuro, type ReviewLine, type ReviewStatus } from '@budget/core';
 import styles from './Review.module.css';
 
 function statusText(line: ReviewLine): string {
-  if (line.status === 'unplanned') return 'Sans budget prévu';
+  if (line.status === 'unplanned') return 'À prévoir dans les charges';
   if (line.status === 'over') return `Dépassé de ${formatEuro(line.spent - line.planned)}`;
   if (line.spent < 0) return `Remboursé : ${formatEuro(-line.spent)}`;
   return `Reste ${formatEuro(line.planned - line.spent)}`;
 }
 
+const BADGE: Record<ReviewStatus, { text: string; className: string | undefined }> = {
+  ok: { text: 'OK', className: undefined },
+  warning: { text: 'Attention', className: styles.caution },
+  over: { text: 'Dépassé', className: styles.over },
+  unplanned: { text: 'Sans budget', className: styles.over },
+};
+
 function Line({ line }: { line: ReviewLine }) {
   const name = line.category?.name ?? 'Catégorie supprimée';
   const scale = Math.max(line.planned, line.spent);
   const fill = scale > 0 ? Math.max(line.spent, 0) / scale : 0;
-  const over = line.status !== 'ok';
   return (
-    <li className={over ? styles.over : undefined}>
+    <li className={BADGE[line.status].className}>
       <div className={styles.head}>
         <span className={styles.name}>{name}</span>
         <span className={styles.figures}>
@@ -30,9 +36,12 @@ function Line({ line }: { line: ReviewLine }) {
           />
         )}
       </div>
-      <p className={styles.status} style={{ margin: 0 }}>
-        {statusText(line)}
-      </p>
+      <div className={styles.foot}>
+        <p className={styles.status} style={{ margin: 0 }}>
+          {statusText(line)}
+        </p>
+        <span className={styles.badge}>{BADGE[line.status].text}</span>
+      </div>
     </li>
   );
 }

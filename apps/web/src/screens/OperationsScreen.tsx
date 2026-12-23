@@ -2,7 +2,7 @@ import { formatEuro } from '@budget/core';
 import { useMemo, useState } from 'react';
 import {
   countedAmount,
-  targetLabel,
+  useTargetLabel,
   useClassified,
   type ClassifiedTransaction,
 } from '../app/classification';
@@ -36,6 +36,7 @@ export function OperationsScreen() {
   const { month } = useMonth();
   const { params, navigate } = useRouter();
   const { items } = useClassified();
+  const label = useTargetLabel();
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const connection = data.bankConnections[0];
@@ -173,7 +174,7 @@ export function OperationsScreen() {
                         <span
                           className={`${styles.tag} ${c.target.kind === 'ignore' ? styles.ignored : ''}`}
                         >
-                          {targetLabel(c.target, data.categories, data.charges)}
+                          {label(c.target, t.date)}
                         </span>
                       )}
                     </span>

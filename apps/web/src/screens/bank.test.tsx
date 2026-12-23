@@ -110,7 +110,7 @@ describe('classement des opérations', () => {
       transactions: [
         tx('a', '2026-12-03', 'CB SUPERMARCHE DU CENTRE 03/12', -54.2),
         tx('b', '2026-12-08', 'CB SUPERMARCHE DU CENTRE 08/12', -20),
-        tx('c', '2026-12-05', 'VIR CAMILLE', 1980),
+        tx('c', '2026-12-05', 'VIR LIVRET EPARGNE', 1980),
       ],
     });
     renderApp({ repository, path: '/', user: camille });
@@ -142,7 +142,7 @@ describe('classement des opérations', () => {
     const repository = household({
       connection,
       transactions: [
-        tx('c', '2026-12-05', 'VIR CAMILLE', 1980),
+        tx('c', '2026-12-05', 'VIR LIVRET EPARGNE', 1980),
         tx('d', '2026-12-06', 'CB PHARMACIE', -9),
       ],
     });
@@ -157,7 +157,7 @@ describe('classement des opérations', () => {
     expect(screen.getByText('Ignorée')).toBeVisible();
     expect(repository.data.get(HID)?.transactions[0]?.manual).toEqual({ kind: 'ignore' });
 
-    await userEvent.click(screen.getByRole('link', { name: /VIR CAMILLE/ }));
+    await userEvent.click(screen.getByRole('link', { name: /VIR LIVRET EPARGNE/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le classement manuel' }));
     expect(repository.data.get(HID)?.transactions[0]?.manual).toBeUndefined();
   });
@@ -263,6 +263,71 @@ describe('classement des opérations', () => {
       within(card).getByRole('button', { name: 'Supprimer la règle « PHARMACIE »' }),
     );
     expect(within(card).getByText(/Aucune règle pour l’instant/)).toBeVisible();
+  });
+});
+
+describe('virements des membres vers le compte joint', () => {
+  const transfers = () =>
+    household({
+      connection,
+      transactions: [
+        tx('a', '2026-11-28', 'VIR M CAMILLE DURAND', 1500),
+        tx('b', '2026-12-03', 'VIR M CAMILLE DURAND', 400),
+        tx('c', '2026-12-27', 'VIR M CAMILLE DURAND', 1980),
+        tx('d', '2026-12-02', 'VIR DOMINIQUE', 2000),
+      ],
+    });
+
+  it('sont reconnus au prénom et rapprochés du virement attendu sur l’accueil', () => {
+    renderApp({ repository: transfers(), path: '/', user: camille });
+    const card = screen.getByRole('region', { name: 'Virements vers le compte joint' });
+    // Attendu : 1 980 € et 1 080 € (voir budget.test.tsx).
+    expect(
+      within(card).getByText(euro('Reçu 1 900,00 € le 3 déc., il manque 80,00 €')),
+    ).toBeVisible();
+    expect(within(card).getByText(euro('✓ Reçu le 2 déc., 920,00 € en plus'))).toBeVisible();
+    // Le virement du 27 finance janvier, et aucun virement n'est à classer.
+    expect(screen.queryByRole('region', { name: /à classer/ })).toBeNull();
+  });
+
+  it('se rattachent à la main à un autre mois de budget', async () => {
+    const repository = transfers();
+    renderApp({ repository, path: '/operations/c', user: camille });
+    expect(
+      screen.getByText('Reconnue à son libellé : Virement de Camille · budget de janvier 2027.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Créer une règle/ })).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: 'décembre 2026' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
+    expect(repository.data.get(HID)?.transactions[2]?.manual).toEqual({
+      kind: 'transfer',
+      memberId: UID_A,
+      month: '2026-12',
+    });
+
+    await userEvent.click(screen.getByRole('link', { name: 'Accueil' }));
+    expect(screen.getByText(euro('✓ Reçu le 27 déc., 1 900,00 € en plus'))).toBeVisible();
+  });
+
+  it('se désactivent ou se précisent dans le profil', async () => {
+    const repository = transfers();
+    renderApp({ repository, path: '/reglages', user: camille });
+    const field = screen.getByLabelText('Mot dans le libellé de mon virement');
+    expect(field).toHaveValue('Camille');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'CAMILLE DURAND BUDGET');
+    await userEvent.click(
+      within(screen.getByRole('form', { name: 'Mon profil' })).getByRole('button', {
+        name: 'Enregistrer',
+      }),
+    );
+    expect(repository.households.get(HID)?.profiles[UID_A]).toEqual({
+      firstName: 'Camille',
+      transferPattern: 'CAMILLE DURAND BUDGET',
+    });
+    // Le libellé ne contient plus le motif : les virements de Camille sont à classer.
+    await userEvent.click(screen.getByRole('link', { name: 'Opérations' }));
+    expect(screen.getByRole('button', { name: 'À classer (2)' })).toBeVisible();
   });
 });
 

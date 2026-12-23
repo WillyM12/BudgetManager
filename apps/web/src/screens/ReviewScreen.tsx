@@ -1,4 +1,4 @@
-import { formatEuro, type ReviewLine } from '@budget/core';
+import { formatEuro } from '@budget/core';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import { useMonth } from '../app/MonthContext';
@@ -6,45 +6,10 @@ import { useMonthReview } from '../app/review';
 import { Link } from '../app/router';
 import ui from '../app/ui.module.css';
 import { Hero } from '../app/Visuals';
-import styles from './Review.module.css';
+import styles from '../app/Review.module.css';
+import { ReviewLines } from '../app/ReviewLines';
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
-
-function statusText(line: ReviewLine): string {
-  if (line.status === 'unplanned') return 'Sans budget prévu';
-  if (line.status === 'over') return `Dépassé de ${formatEuro(line.spent - line.planned)}`;
-  if (line.spent < 0) return `Remboursé : ${formatEuro(-line.spent)}`;
-  return `Reste ${formatEuro(line.planned - line.spent)}`;
-}
-
-function Line({ line }: { line: ReviewLine }) {
-  const name = line.category?.name ?? 'Catégorie supprimée';
-  const scale = Math.max(line.planned, line.spent);
-  const fill = scale > 0 ? Math.max(line.spent, 0) / scale : 0;
-  const over = line.status !== 'ok';
-  return (
-    <li className={over ? styles.over : undefined}>
-      <div className={styles.head}>
-        <span className={styles.name}>{name}</span>
-        <span className={styles.figures}>
-          {formatEuro(line.spent)} <span>/ {formatEuro(line.planned)}</span>
-        </span>
-      </div>
-      <div className={styles.track} aria-hidden="true">
-        <div className={styles.fill} style={{ width: `${String(fill * 100)}%` }} />
-        {line.status === 'over' && (
-          <div
-            className={styles.mark}
-            style={{ left: `${String((line.planned / scale) * 100)}%` }}
-          />
-        )}
-      </div>
-      <p className={styles.status} style={{ margin: 0 }}>
-        {statusText(line)}
-      </p>
-    </li>
-  );
-}
 
 export function ReviewScreen() {
   const { month } = useMonth();
@@ -70,11 +35,7 @@ export function ReviewScreen() {
         {review.lines.length === 0 ? (
           <p className={ui.sub}>Ni budget prévu ni dépense ce mois-ci.</p>
         ) : (
-          <ul className={styles.lines}>
-            {review.lines.map((line) => (
-              <Line key={line.category?.id ?? 'supprimee'} line={line} />
-            ))}
-          </ul>
+          <ReviewLines lines={review.lines} />
         )}
       </section>
 

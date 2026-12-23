@@ -322,12 +322,20 @@ describe('bilan du mois', () => {
     expect(within(aside).getByText(euro('2 000,00 €'))).toBeVisible();
   });
 
-  it('se résume sur l’accueil', async () => {
+  it('s’affiche par catégorie sur l’accueil', async () => {
     renderApp({ repository: month(), path: '/', user: camille });
     const card = screen.getByRole('region', { name: 'Bilan du mois' });
     expect(within(card).getByText(euro('dépensés sur 1 100,00 € prévus'))).toBeVisible();
     expect(within(card).getByText('2 catégories au-delà du budget.')).toBeVisible();
-    await userEvent.click(within(card).getByRole('link', { name: 'Voir le bilan' }));
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€$/),
+      expect.stringMatching(/^Enfant64,27\s€ \/ 0,00\s€Sans budget prévu$/),
+    ]);
+    await userEvent.click(within(card).getByRole('link', { name: 'Voir le bilan complet' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Bilan du mois' })).toBeVisible();
   });
 });

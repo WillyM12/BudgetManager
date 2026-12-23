@@ -7,6 +7,7 @@ import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
 import { useMonth } from '../app/MonthContext';
 import { useMonthReview } from '../app/review';
+import { ReviewLines } from '../app/ReviewLines';
 import { useRepository } from '../app/RepositoryContext';
 import { Link } from '../app/router';
 import { Avatar, Hero, IconBadge, MemberSplit } from '../app/Visuals';
@@ -108,8 +109,9 @@ function ReviewCard() {
           ? 'Toutes les catégories sont dans le budget.'
           : `${String(review.overCount)} catégorie${review.overCount > 1 ? 's' : ''} au-delà du budget.`}
       </p>
+      {review.lines.length > 0 && <ReviewLines lines={review.lines} />}
       <Link to="/bilan" className={ui.secondary}>
-        Voir le bilan
+        Voir le bilan complet
       </Link>
     </section>
   );

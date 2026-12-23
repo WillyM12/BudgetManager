@@ -1,4 +1,4 @@
-import { createDeps, handleRequest, syncAll, type Env } from './app.ts';
+import { createDeps, handleRequest, pickAccount, syncAll, type Env } from './app.ts';
 import type { EbTransaction } from './enablebanking.ts';
 import { decodeJwt } from './jwt.ts';
 import {
@@ -167,6 +167,17 @@ describe('retour de la banque', () => {
       (await s.call('/callback?state=refus&error=access_denied')).headers.get('location'),
     ).toContain('banque=refus');
     expect(s.docs.has('bankSessions/foyer')).toBe(false);
+  });
+});
+
+describe('choix du compte joint', () => {
+  const a = { uid: 'a', account_id: { iban: 'FR76 0000 0000 0000 0000 0000 111' } };
+  const b = { uid: 'b', account_id: { iban: 'FR7600000000000000000000222' } };
+  it('prend le compte de l’IBAN configuré, ou le seul compte autorisé', () => {
+    expect(pickAccount([a, b], 'fr76 0000 0000 0000 0000 0000 222')).toBe(b);
+    expect(pickAccount([a, b], 'FR7699')).toBeUndefined();
+    expect(pickAccount([a], undefined)).toBe(a);
+    expect(pickAccount([a, b], undefined)).toBeUndefined();
   });
 });
 

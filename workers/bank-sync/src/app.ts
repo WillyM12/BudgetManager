@@ -6,7 +6,7 @@
  * et la tâche planifiée, qui synchronise tous les foyers connectés.
  */
 import { maskIban } from '@budget/core';
-import { EnableBanking, type PsuHeaders } from './enablebanking.ts';
+import { EnableBanking, type EbAccount, type PsuHeaders } from './enablebanking.ts';
 import { Firestore } from './firestore.ts';
 import {
   parseServiceAccount,
@@ -24,6 +24,8 @@ export interface Env {
   /** Banque du compte joint, nom exact chez Enable Banking, et pays. */
   readonly EB_ASPSP_NAME: string;
   readonly EB_ASPSP_COUNTRY: string;
+  /** IBAN du compte joint, quand la banque autorise plusieurs comptes. */
+  readonly EB_ACCOUNT_IBAN?: string;
   readonly FIREBASE_PROJECT_ID: string;
   /** Secret : clé JSON du compte de service (accès Firestore). */
   readonly FIREBASE_SERVICE_ACCOUNT: string;
@@ -148,7 +150,7 @@ async function callback(deps: Deps, request: Request, ctx: ExecutionContext): Pr
   if (!code || params.get('error')) return backToApp(env, 'refus');
 
   const session = await bank.createSession(code);
-  const account = session.accounts[0];
+  const account = pickAccount(session.accounts, env.EB_ACCOUNT_IBAN);
   if (!account) return backToApp(env, 'aucun-compte');
   const validUntil = session.access?.valid_until ?? new Date(now() + 90 * 86_400_000).toISOString();
   const hid = stored.hid;
@@ -180,6 +182,17 @@ async function callback(deps: Deps, request: Request, ctx: ExecutionContext): Pr
     }),
   );
   return backToApp(env, 'ok');
+}
+
+const compact = (iban: string | null | undefined) => (iban ?? '').replace(/\s/g, '').toUpperCase();
+
+/**
+ * Compte joint parmi les comptes autorisés : celui de l'IBAN configuré, sinon
+ * le seul compte autorisé. Plusieurs comptes sans IBAN configuré : aucun.
+ */
+export function pickAccount(accounts: readonly EbAccount[], iban: string | undefined) {
+  if (iban) return accounts.find((a) => compact(a.account_id?.iban) === compact(iban));
+  return accounts.length === 1 ? accounts[0] : undefined;
 }
 
 async function sync(deps: Deps, request: Request): Promise<Response> {

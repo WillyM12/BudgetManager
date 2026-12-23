@@ -1,5 +1,8 @@
 import {
+  addMonths,
   classify,
+  formatMonth,
+  transferMonth,
   effectiveRules,
   formatEuro,
   matches,
@@ -12,11 +15,12 @@ import {
   type ClassTarget,
   type ManualTarget,
   type Split,
+  type Transfer,
   type Rule,
 } from '@budget/core';
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import { Choice } from '../app/Choice';
-import { targetLabel, useClassified } from '../app/classification';
+import { useClassified, useTargetLabel } from '../app/classification';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import { useRepository } from '../app/RepositoryContext';
@@ -27,15 +31,27 @@ import { SplitEditor, type PartDraft } from './SplitEditor';
 
 type Kind = ManualTarget['kind'];
 
-const KINDS: { value: Kind; label: string }[] = [
-  { value: 'category', label: 'Catégorie' },
-  { value: 'charge', label: 'Charge' },
-  { value: 'split', label: 'Répartir' },
-  { value: 'ignore', label: 'Ignorer' },
-];
+const LABELS: Record<Kind, string> = {
+  category: 'Catégorie',
+  charge: 'Charge',
+  split: 'Répartir',
+  transfer: 'Virement',
+  ignore: 'Ignorer',
+};
+
+/** Un débit se répartit, un crédit peut être le virement d'un membre (4 choix tiennent sur un téléphone). */
+function kindsFor(amount: number, current: Kind): { value: Kind; label: string }[] {
+  const special: Kind = amount > 0 ? 'transfer' : 'split';
+  const kinds: Kind[] = ['category', 'charge', special, 'ignore'];
+  if (current !== special && (current === 'split' || current === 'transfer')) {
+    kinds.splice(3, 0, current);
+  }
+  return kinds.map((value) => ({ value, label: LABELS[value] }));
+}
 
 const HINTS: Partial<Record<Kind, string>> = {
   split: 'Pour un ticket qui mêle plusieurs catégories : chaque part compte dans la sienne.',
+  transfer: 'Le virement d’un membre finance le budget : il reste hors bilan.',
   ignore: 'Pour un mouvement interne : il ne compte ni en dépense ni en entrée.',
 };
 
@@ -48,7 +64,10 @@ function initialParts(initial: ManualTarget | undefined, total: number): PartDra
       amount: toInputValue(p.amount),
     }));
   }
-  const first = initial && initial.kind !== 'ignore' ? `${initial.kind}:${initial.id}` : '';
+  const first =
+    initial && (initial.kind === 'category' || initial.kind === 'charge')
+      ? `${initial.kind}:${initial.id}`
+      : '';
   return [
     { key: 0, destination: first, amount: toInputValue(total) },
     { key: 1, destination: '', amount: '' },
@@ -60,9 +79,10 @@ const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: 'UTC
 /** Classement d'une opération, avec création de règle (spec §5.4). */
 export function ClassifyScreen({ transactionId }: { transactionId: string }) {
   const repository = useRepository();
-  const { household, data } = useHousehold();
+  const { household, data, members } = useHousehold();
   const { params, navigate } = useRouter();
   const { items } = useClassified();
+  const label = useTargetLabel();
   const item = items.find((i) => i.transaction.id === transactionId);
   const back = `/operations${params.get('filtre') ? `?filtre=${params.get('filtre') ?? ''}` : ''}`;
 
@@ -80,6 +100,13 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
   const [targetId, setTargetId] = useState(
     initial && (initial.kind === 'category' || initial.kind === 'charge') ? initial.id : '',
   );
+  const date = item?.transaction.date ?? '2000-01-01';
+  const [memberId, setMemberId] = useState(initial?.kind === 'transfer' ? initial.memberId : '');
+  // Mois de budget d'un virement : la règle du 20, sauf choix contraire.
+  const autoMonth = transferMonth(date, { kind: 'transfer', memberId: '' });
+  const [budgetMonth, setBudgetMonth] = useState(
+    initial?.kind === 'transfer' ? transferMonth(date, initial) : autoMonth,
+  );
   const total = Math.abs(item?.transaction.amount ?? 0);
   const [parts, setParts] = useState(() => initialParts(initial, total));
   const [nextKey, setNextKey] = useState(parts.length);
@@ -94,7 +121,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
       // Le signe du montant suffit : un remboursement va dans la même catégorie que l'achat.
       direction: 'any',
       target:
-        kind === 'ignore' || kind === 'split'
+        kind === 'ignore' || kind === 'split' || kind === 'transfer'
           ? { kind: 'ignore' as const }
           : { kind, id: targetId },
     }),
@@ -145,10 +172,37 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
     navigate(back);
   }
 
+  function submitTransfer() {
+    if (!memberId) {
+      setError('Choisissez qui a fait ce virement.');
+      return;
+    }
+    const transfer: Transfer =
+      budgetMonth === autoMonth
+        ? { kind: 'transfer', memberId }
+        : { kind: 'transfer', memberId, month: budgetMonth };
+    // Déjà reconnu ainsi par le mot du membre : pas besoin de classement manuel.
+    const byRule =
+      classification.status === 'rule' &&
+      classification.target.kind === 'transfer' &&
+      classification.target.memberId === memberId &&
+      transfer.month === undefined;
+    if (!byRule || transaction.manual) {
+      repository
+        .classifyTransaction(household.id, transaction.id, byRule ? null : transfer)
+        .catch(console.error);
+    }
+    navigate(back);
+  }
+
   function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
     if (kind === 'split') {
       submitSplit();
+      return;
+    }
+    if (kind === 'transfer') {
+      submitTransfer();
       return;
     }
     if (target.kind !== 'ignore' && !target.id) {
@@ -211,8 +265,10 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
           {classification.status === 'unclassified'
             ? 'À classer.'
             : classification.status === 'manual'
-              ? `Classée à la main : ${targetLabel(classification.target, data.categories, data.charges)}.`
-              : `Classée par la règle « ${ruleName ?? ''} » : ${targetLabel(classification.target, data.categories, data.charges)}.`}
+              ? `Classée à la main : ${label(classification.target, transaction.date)}.`
+              : classification.target.kind === 'transfer'
+                ? `Reconnue à son libellé : ${label(classification.target, transaction.date)}.`
+                : `Classée par la règle « ${ruleName ?? ''} » : ${label(classification.target, transaction.date)}.`}
         </p>
       </section>
 
@@ -222,7 +278,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
         </h2>
         <Choice
           legend="Destination"
-          options={KINDS}
+          options={kindsFor(transaction.amount, kind)}
           value={kind}
           onChange={(value) => {
             setKind(value);
@@ -244,6 +300,29 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
               return nextKey;
             }}
           />
+        )}
+        {kind === 'transfer' && (
+          <>
+            <Choice
+              legend="Virement de"
+              options={members.map((m) => ({ value: m.id, label: m.name }))}
+              value={memberId}
+              onChange={(value) => {
+                setMemberId(value);
+                setError('');
+              }}
+            />
+            <Choice
+              legend="Pour le budget de"
+              options={[-1, 0, 1].map((delta) => {
+                const month = addMonths(date.slice(0, 7), delta);
+                return { value: month, label: formatMonth(month) };
+              })}
+              value={budgetMonth}
+              onChange={setBudgetMonth}
+              hint="Un virement fait à partir du 20 compte pour le budget du mois suivant."
+            />
+          </>
         )}
         {(kind === 'category' || kind === 'charge') && (
           <div className={ui.fieldset}>
@@ -277,7 +356,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
           </div>
         )}
 
-        {kind !== 'split' && (
+        {kind !== 'split' && kind !== 'transfer' && (
           <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 600 }}>
             <input
               type="checkbox"
@@ -289,7 +368,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
             Créer une règle pour les opérations semblables
           </label>
         )}
-        {makeRule && kind !== 'split' && (
+        {makeRule && kind !== 'split' && kind !== 'transfer' && (
           <>
             <TextField
               label="Le libellé contient"

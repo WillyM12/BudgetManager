@@ -18,6 +18,11 @@ import type {
 
 export interface MemberProfile {
   readonly firstName: string;
+  /**
+   * Mot qui identifie le membre dans le libellé de son virement vers le compte
+   * joint. Absent : son prénom. Vide : pas de reconnaissance.
+   */
+  readonly transferPattern?: string;
 }
 
 export interface Household {

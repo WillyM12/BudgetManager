@@ -12,7 +12,11 @@ export function householdFromDoc(id: string, data: DocData): Household {
   const rawProfiles = (data.profiles ?? {}) as Record<string, Partial<MemberProfile>>;
   const profiles: Record<string, MemberProfile> = {};
   for (const uid of members) {
-    profiles[uid] = { firstName: rawProfiles[uid]?.firstName ?? '' };
+    const raw = rawProfiles[uid];
+    profiles[uid] = {
+      firstName: raw?.firstName ?? '',
+      ...(typeof raw?.transferPattern === 'string' ? { transferPattern: raw.transferPattern } : {}),
+    };
   }
   const dismissedAlerts = Array.isArray(data.dismissedAlerts)
     ? data.dismissedAlerts.filter((k): k is string => typeof k === 'string')

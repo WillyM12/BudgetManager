@@ -1,16 +1,18 @@
 import {
   allocations,
   formatEuro,
+  formatMonth,
   classify,
   effectiveRules,
+  transferMonth,
+  type AppliedRule,
   type BankTransaction,
-  type Category,
-  type Charge,
   type Classification,
   type ManualTarget,
-  type Rule,
+  type TransferPattern,
 } from '@budget/core';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
+import type { Household } from '../data/model';
 import { useHousehold } from './HouseholdContext';
 
 export interface ClassifiedTransaction {
@@ -18,40 +20,62 @@ export interface ClassifiedTransaction {
   readonly classification: Classification;
 }
 
+/**
+ * Mot qui identifie chaque membre dans le libellé de son virement : celui
+ * saisi dans son profil, sinon son prénom. Un mot vide désactive la
+ * reconnaissance.
+ */
+export function transferPatterns(household: Household): TransferPattern[] {
+  return household.members.map((memberId) => {
+    const profile = household.profiles[memberId];
+    return { memberId, pattern: profile?.transferPattern ?? profile?.firstName ?? '' };
+  });
+}
+
 /** Opérations du foyer avec leur classement, et les règles appliquées. */
 export function useClassified(): {
-  rules: Rule[];
+  rules: AppliedRule[];
   items: ClassifiedTransaction[];
   toClassify: number;
 } {
-  const { data } = useHousehold();
+  const { household, data } = useHousehold();
   return useMemo(() => {
-    const rules = effectiveRules(data.rules, data.charges);
+    const rules = effectiveRules(data.rules, data.charges, transferPatterns(household));
     const items = data.transactions.map((transaction) => ({
       transaction,
       classification: classify(transaction, rules),
     }));
     const toClassify = items.filter((i) => i.classification.status === 'unclassified').length;
     return { rules, items, toClassify };
-  }, [data.rules, data.charges, data.transactions]);
+  }, [household, data.rules, data.charges, data.transactions]);
 }
 
-/** Libellé d'une destination de classement. */
-export function targetLabel(
-  target: ManualTarget,
-  categories: readonly Category[],
-  charges: readonly Charge[],
-): string {
-  if (target.kind === 'ignore') return 'Ignorée';
-  if (target.kind === 'split') {
-    return target.parts
-      .map((p) => `${targetLabel(p.target, categories, charges)} ${formatEuro(p.amount)}`)
-      .join(' · ');
-  }
-  if (target.kind === 'charge') {
-    return charges.find((c) => c.id === target.id)?.label ?? 'Charge supprimée';
-  }
-  return categories.find((c) => c.id === target.id)?.name ?? 'Catégorie supprimée';
+/**
+ * Libellé d'une destination de classement. Pour un virement, avec la date de
+ * l'opération, le mois de budget est précisé s'il n'est pas celui de l'opération.
+ */
+export function useTargetLabel(): (target: ManualTarget, date?: string) => string {
+  const { data, members } = useHousehold();
+  return useCallback(
+    function label(target: ManualTarget, date?: string): string {
+      if (target.kind === 'ignore') return 'Ignorée';
+      if (target.kind === 'split') {
+        return target.parts.map((p) => `${label(p.target)} ${formatEuro(p.amount)}`).join(' · ');
+      }
+      if (target.kind === 'transfer') {
+        const name = members.find((m) => m.id === target.memberId)?.name ?? 'un ancien membre';
+        const month = date === undefined ? undefined : transferMonth(date, target);
+        return month && !date?.startsWith(month)
+          ? `Virement de ${name} · budget de ${formatMonth(month)}`
+          : `Virement de ${name}`;
+      }
+      if (target.kind === 'charge') {
+        return data.charges.find((c) => c.id === target.id)?.label ?? 'Charge supprimée';
+      }
+      return data.categories.find((c) => c.id === target.id)?.name ?? 'Catégorie supprimée';
+    },
+    [data.categories, data.charges, members],
+  );
 }
 
 /**

@@ -519,14 +519,21 @@ function CategoriesCard() {
 function ProfileForm({ uid, member }: { uid: string; member: MemberView }) {
   const repository = useRepository();
   const { household } = useHousehold();
+  const profile = household.profiles[uid];
   const [firstName, setFirstName] = useState(member.name);
+  const [transferPattern, setTransferPattern] = useState(
+    profile?.transferPattern ?? profile?.firstName ?? '',
+  );
   const [saved, setSaved] = useState(false);
 
   function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
     if (!firstName.trim()) return;
     repository
-      .updateProfile(household.id, uid, { firstName: firstName.trim() })
+      .updateProfile(household.id, uid, {
+        firstName: firstName.trim(),
+        transferPattern: transferPattern.trim(),
+      })
       .catch(console.error);
     setSaved(true);
   }
@@ -545,10 +552,28 @@ function ProfileForm({ uid, member }: { uid: string; member: MemberView }) {
             autoComplete="given-name"
           />
         </label>
+        <label className={ui.field}>
+          Mot dans le libellé de mon virement
+          <input
+            value={transferPattern}
+            onChange={(e) => {
+              setTransferPattern(e.target.value);
+              setSaved(false);
+            }}
+            autoCapitalize="characters"
+            aria-describedby="virement-aide"
+          />
+        </label>
+        <p id="virement-aide" className={ui.sub}>
+          Un crédit du compte joint dont le libellé contient ce texte est compté comme votre
+          virement du mois. Votre nom suffit ; le motif de votre virement mensuel (« NOM BUDGET »,
+          par exemple) écarte les virements ponctuels, qui restent alors à classer. Vide : pas de
+          reconnaissance.
+        </p>
         <button type="submit" className={ui.secondary}>
           Enregistrer
         </button>
-        <Saved show={saved} text="Prénom enregistré." />
+        <Saved show={saved} text="Profil enregistré." />
       </form>
     </Section>
   );

@@ -1,6 +1,6 @@
 import { ruleCounts, type Direction } from '@budget/core';
 import { useMemo } from 'react';
-import { targetLabel, useClassified } from '../app/classification';
+import { useTargetLabel, useClassified } from '../app/classification';
 import { useHousehold } from '../app/HouseholdContext';
 import { useRepository } from '../app/RepositoryContext';
 import ui from '../app/ui.module.css';
@@ -17,6 +17,7 @@ export function RulesCard() {
   const repository = useRepository();
   const { household, data } = useHousehold();
   const { rules } = useClassified();
+  const label = useTargetLabel();
   const counts = useMemo(() => ruleCounts(data.transactions, rules), [data.transactions, rules]);
   const list = data.rules.toSorted((a, b) => a.pattern.localeCompare(b.pattern, 'fr'));
 
@@ -36,7 +37,7 @@ export function RulesCard() {
             return (
               <li key={rule.id} className={ui.row}>
                 <span>
-                  « {rule.pattern} » → {targetLabel(rule.target, data.categories, data.charges)}
+                  « {rule.pattern} » → {label(rule.target)}
                   <br />
                   <span className={ui.sub}>
                     {DIRECTION[rule.direction]}

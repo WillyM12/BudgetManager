@@ -8,6 +8,7 @@
 import type { BankTransaction } from './bank.ts';
 import type { DocData } from './documents.ts';
 import type { Charge } from './model.ts';
+import { addMonths, isMonthKey, type MonthKey } from './month.ts';
 
 /** Destination d'une opération : une catégorie, une charge, ou ignorée (mouvement interne). */
 export type ClassTarget =
@@ -30,8 +31,21 @@ export interface Split {
   readonly parts: readonly SplitPart[];
 }
 
-/** Classement manuel : une destination, ou une répartition. */
-export type ManualTarget = ClassTarget | Split;
+/**
+ * Virement d'un membre vers le compte joint : il finance le budget, hors bilan.
+ * `month` force le mois de budget, quand la règle du 20 ne convient pas.
+ */
+export interface Transfer {
+  readonly kind: 'transfer';
+  readonly memberId: string;
+  readonly month?: MonthKey;
+}
+
+/** Destination d'une règle : une destination simple, ou le virement d'un membre. */
+export type RuleTarget = ClassTarget | Transfer;
+
+/** Classement manuel : une destination, une répartition, ou un virement. */
+export type ManualTarget = ClassTarget | Split | Transfer;
 
 /** Nombre maximal de parts d'une répartition (vérifié aussi par les règles Firestore). */
 export const MAX_SPLIT_PARTS = 20;
@@ -46,6 +60,9 @@ export interface Rule {
   readonly target: ClassTarget;
 }
 
+/** Règle appliquée : une règle du foyer, d'une charge, ou le virement d'un membre. */
+export type AppliedRule = Omit<Rule, 'target'> & { readonly target: RuleTarget };
+
 /** Opération avec son classement manuel éventuel. */
 export interface ClassifiedInput extends BankTransaction {
   readonly manual?: ManualTarget;
@@ -53,7 +70,7 @@ export interface ClassifiedInput extends BankTransaction {
 
 export type Classification =
   | { readonly status: 'manual'; readonly target: ManualTarget }
-  | { readonly status: 'rule'; readonly target: ClassTarget; readonly ruleId: string }
+  | { readonly status: 'rule'; readonly target: RuleTarget; readonly ruleId: string }
   | { readonly status: 'unclassified' };
 
 /** Majuscules, sans accents ni espaces superflus. */
@@ -69,12 +86,33 @@ export function normalize(text: string): string {
 /** Préfixe des règles issues du motif bancaire d'une charge. */
 export const CHARGE_RULE_PREFIX = 'charge:';
 
+/** Préfixe des règles qui reconnaissent le virement d'un membre. */
+export const TRANSFER_RULE_PREFIX = 'virement:';
+
+/** Mot qui identifie un membre dans le libellé de son virement vers le compte joint. */
+export interface TransferPattern {
+  readonly memberId: string;
+  readonly pattern: string;
+}
+
 /**
- * Règles applicables : les motifs bancaires des charges et les règles
- * du foyer. Quand plusieurs correspondent, le motif le plus long, donc le plus
- * précis, l'emporte ; à longueur égale, le motif d'une charge.
+ * Règles applicables : les virements des membres d'abord (un crédit qui porte
+ * le nom d'un membre est son virement, quelle que soit la règle du foyer),
+ * puis les motifs bancaires des charges et les règles du foyer. Parmi
+ * celles-ci, le motif le plus long, donc le plus précis, l'emporte ; à
+ * longueur égale, le motif d'une charge.
  */
-export function effectiveRules(rules: readonly Rule[], charges: readonly Charge[]): Rule[] {
+export function effectiveRules(
+  rules: readonly Rule[],
+  charges: readonly Charge[],
+  transfers: readonly TransferPattern[] = [],
+): AppliedRule[] {
+  const fromTransfers: AppliedRule[] = transfers.map((t) => ({
+    id: `${TRANSFER_RULE_PREFIX}${t.memberId}`,
+    pattern: t.pattern,
+    direction: 'credit',
+    target: { kind: 'transfer', memberId: t.memberId },
+  }));
   const fromCharges: Rule[] = charges.flatMap((c) =>
     c.bankPattern
       ? [
@@ -87,19 +125,24 @@ export function effectiveRules(rules: readonly Rule[], charges: readonly Charge[
         ]
       : [],
   );
-  return [...fromCharges, ...rules]
-    .filter((r) => normalize(r.pattern) !== '')
-    .toSorted((a, b) => normalize(b.pattern).length - normalize(a.pattern).length);
+  const byLength = (list: readonly AppliedRule[]) =>
+    list
+      .filter((r) => normalize(r.pattern) !== '')
+      .toSorted((a, b) => normalize(b.pattern).length - normalize(a.pattern).length);
+  return [...byLength(fromTransfers), ...byLength([...fromCharges, ...rules])];
 }
 
-export function matches(rule: Rule, transaction: BankTransaction): boolean {
+export function matches(rule: AppliedRule, transaction: BankTransaction): boolean {
   if (rule.direction === 'debit' && transaction.amount >= 0) return false;
   if (rule.direction === 'credit' && transaction.amount <= 0) return false;
   return normalize(transaction.label).includes(normalize(rule.pattern));
 }
 
 /** `rules` : déjà passées par `effectiveRules`. */
-export function classify(transaction: ClassifiedInput, rules: readonly Rule[]): Classification {
+export function classify(
+  transaction: ClassifiedInput,
+  rules: readonly AppliedRule[],
+): Classification {
   if (transaction.manual) return { status: 'manual', target: transaction.manual };
   const rule = rules.find((r) => matches(r, transaction));
   return rule
@@ -110,7 +153,7 @@ export function classify(transaction: ClassifiedInput, rules: readonly Rule[]): 
 /** Nombre d'opérations classées par chaque règle (manuelles exclues). */
 export function ruleCounts(
   transactions: readonly ClassifiedInput[],
-  rules: readonly Rule[],
+  rules: readonly AppliedRule[],
 ): Map<string, number> {
   const counts = new Map<string, number>();
   for (const t of transactions) {
@@ -173,7 +216,7 @@ export function suggestPattern(label: string): string {
 export function suggestTarget(
   transaction: BankTransaction,
   history: readonly ClassifiedInput[],
-): ClassTarget | undefined {
+): RuleTarget | undefined {
   const pattern = suggestPattern(transaction.label);
   if (!pattern) return undefined;
   const manual = history.find(
@@ -185,7 +228,7 @@ export function suggestTarget(
 
 /** Ce qui revient à une destination ; `null` : non classé. Montant signé, comme l'opération. */
 export interface Allocation {
-  readonly target: ClassTarget | null;
+  readonly target: RuleTarget | null;
   readonly amount: number;
 }
 
@@ -223,6 +266,28 @@ export function isValidSplit(split: Split, amount: number): boolean {
 
 const DIRECTIONS: readonly Direction[] = ['debit', 'credit', 'any'];
 
+/** Jour du mois à partir duquel un virement finance le budget du mois suivant. */
+export const TRANSFER_CUTOFF_DAY = 20;
+
+/**
+ * Mois de budget financé par un virement : le salaire de M−1 finance M, donc
+ * un virement fait à partir du 20 compte pour le mois suivant.
+ */
+export function transferMonth(date: string, transfer: Transfer): MonthKey {
+  if (transfer.month) return transfer.month;
+  const month = addMonths(date.slice(0, 7), 0);
+  return Number(date.slice(8, 10)) < TRANSFER_CUTOFF_DAY ? month : addMonths(month, 1);
+}
+
+function transferFromDoc(data: DocData): Transfer | undefined {
+  const { memberId, month } = data;
+  if (typeof memberId !== 'string' || !memberId) return undefined;
+  if (month === undefined) return { kind: 'transfer', memberId };
+  return typeof month === 'string' && isMonthKey(month)
+    ? { kind: 'transfer', memberId, month }
+    : undefined;
+}
+
 export function targetFromDoc(data: unknown): ClassTarget | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
   const { kind, id } = data as DocData;
@@ -240,6 +305,7 @@ export function targetToDoc(target: ClassTarget): DocData {
 export function manualFromDoc(data: unknown): ManualTarget | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
   const { kind, parts } = data as DocData;
+  if (kind === 'transfer') return transferFromDoc(data as DocData);
   if (kind !== 'split') return targetFromDoc(data);
   if (!Array.isArray(parts)) return undefined;
   const read: SplitPart[] = [];
@@ -253,6 +319,11 @@ export function manualFromDoc(data: unknown): ManualTarget | undefined {
 }
 
 export function manualToDoc(manual: ManualTarget): DocData {
+  if (manual.kind === 'transfer') {
+    return manual.month
+      ? { kind: 'transfer', memberId: manual.memberId, month: manual.month }
+      : { kind: 'transfer', memberId: manual.memberId };
+  }
   if (manual.kind !== 'split') return targetToDoc(manual);
   return {
     kind: 'split',

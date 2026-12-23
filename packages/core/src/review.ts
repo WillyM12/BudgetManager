@@ -7,6 +7,7 @@
  * - Dépensé : opérations du mois, parts de répartition comprises. Une charge
  *   compte dans sa catégorie ; un crédit (remboursement) réduit la dépense.
  *   Les opérations et parts ignorées ne comptent pas.
+ * - Les virements des membres financent le budget : ils restent hors bilan.
  * - Les charges annuelles sont lissées dans le budget mais prélevées en une
  *   fois : elles sont suivies à part, pour ne pas faire « dépasser » leur
  *   catégorie le mois du prélèvement.
@@ -108,6 +109,9 @@ export function monthReview({ month, categories, charges, items }: ReviewInput):
         toClassifySpent += expense;
       } else if (target.kind === 'ignore') {
         ignored += Math.abs(expense);
+      } else if (target.kind === 'transfer') {
+        // Virement d'un membre : il finance le budget, il n'en est pas une dépense.
+        continue;
       } else if (target.kind === 'category') {
         add(spent, known(target.id), expense);
       } else {

@@ -20,6 +20,7 @@ import {
   type BankApi,
   type HouseholdData,
   type Invitation,
+  type MemberProfile,
   type Repository,
 } from '../data/model';
 
@@ -106,7 +107,7 @@ export class MemoryRepository implements Repository {
     return Promise.resolve();
   }
 
-  updateProfile(hid: string, uid: string, profile: { firstName: string }) {
+  updateProfile(hid: string, uid: string, profile: MemberProfile) {
     const household = this.households.get(hid);
     if (household) {
       this.households.set(hid, {

@@ -171,6 +171,24 @@ describe('opérations bancaires', () => {
       }),
     );
     await assertFails(updateDoc(tx(W), { manual: { kind: 'split', parts: [part, part], x: 1 } }));
+    // Virement d'un membre, avec ou sans mois de budget.
+    await assertSucceeds(
+      updateDoc(tx(W), { manual: { kind: 'transfer', memberId: 'uid-membre-a' } }),
+    );
+    await assertSucceeds(
+      updateDoc(tx(W), {
+        manual: { kind: 'transfer', memberId: 'uid-membre-a', month: '2027-01' },
+      }),
+    );
+    await assertFails(updateDoc(tx(W), { manual: { kind: 'transfer', memberId: '' } }));
+    await assertFails(
+      updateDoc(tx(W), {
+        manual: { kind: 'transfer', memberId: 'uid-membre-a', month: '2027-13' },
+      }),
+    );
+    await assertFails(
+      updateDoc(tx(W), { manual: { kind: 'transfer', memberId: 'uid-membre-a', montant: 10 } }),
+    );
     await assertFails(updateDoc(tx(STRANGER), { manual: { kind: 'ignore' } }));
     await assertFails(deleteDoc(tx(W)));
   });

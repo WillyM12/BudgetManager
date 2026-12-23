@@ -1,4 +1,4 @@
-import { formatEuro } from '@budget/core';
+import { formatEuro, memberTransfers, type MemberTransfers } from '@budget/core';
 import { monthAlerts, visibleAlerts, type AlertView } from '../app/alerts';
 import { useMonthBudget, type MonthBudget } from '../app/budget';
 import { useClassified } from '../app/classification';
@@ -38,8 +38,19 @@ function ReadyHome({
   members: MemberView[];
 }) {
   const { month } = useMonth();
+  const { data } = useHousehold();
+  const { items } = useClassified();
   const alerts = monthAlerts(budget, members, month);
   const results = budget.result.members;
+  // Rapprochement avec le compte joint, dès qu'il est relié.
+  const received =
+    data.transactions.length > 0
+      ? memberTransfers(
+          month,
+          results.map((r) => ({ memberId: r.id, amount: r.transfer })),
+          items,
+        )
+      : [];
 
   return (
     <>
@@ -70,6 +81,7 @@ function ReadyHome({
                   <span className={`${ui.big} ${ui.amount}`}>{formatEuro(r.transfer)}</span>
                 </div>
                 {deductions.length > 0 && <p className={ui.sub}>{deductions.join(' · ')}</p>}
+                <TransferLine transfers={received[i]} />
               </div>
             </div>
           );
@@ -84,6 +96,37 @@ function ReadyHome({
       <ToClassifyCard />
       <AlertsCard alerts={alerts} />
     </>
+  );
+}
+
+const shortDay = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
+
+/** Où en est le virement d'un membre pour le mois (spec §5.4, rapprochement). */
+function TransferLine({ transfers }: { transfers: MemberTransfers | undefined }) {
+  if (!transfers) return null;
+  const last = transfers.dates.at(-1);
+  const on = last ? ` le ${shortDay.format(new Date(`${last}T00:00:00Z`))}` : '';
+  const extra = transfers.received - transfers.expected;
+  const { text, color } =
+    transfers.status === 'missing'
+      ? { text: 'Pas encore reçu', color: 'var(--color-muted)' }
+      : transfers.status === 'partial'
+        ? {
+            text: `Reçu ${formatEuro(transfers.received)}${on}, il manque ${formatEuro(-extra)}`,
+            color: 'var(--color-warning)',
+          }
+        : {
+            text: `✓ Reçu${on}${extra >= 0.005 ? `, ${formatEuro(extra)} en plus` : ''}`,
+            color: 'var(--color-accent-strong)',
+          };
+  return (
+    <p className={ui.sub} style={{ color, fontWeight: 600, margin: 0 }}>
+      {text}
+    </p>
   );
 }
 

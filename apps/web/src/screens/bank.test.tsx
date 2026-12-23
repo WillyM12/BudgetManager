@@ -204,7 +204,9 @@ describe('classement des opérations', () => {
         { target: { kind: 'category', id: 'cat-2' }, amount: 5 },
       ],
     });
-    expect(screen.getByText('Vie courante · Autre · Enfant')).toBeVisible();
+    expect(
+      screen.getByText(euro('Vie courante 64,27 € · Autre 15,00 € · Enfant 5,00 €')),
+    ).toBeVisible();
   });
 
   it('ignore une part d’un ticket, qui ne compte plus dans les dépenses', async () => {
@@ -224,7 +226,7 @@ describe('classement des opérations', () => {
 
     const hero = screen.getByRole('region', { name: 'Dépenses du mois' });
     expect(within(hero).getByText(euro('64,27 €'))).toBeVisible();
-    expect(screen.getByText('Vie courante · Ignorée')).toBeVisible();
+    expect(screen.getByText(euro('Vie courante 64,27 € · Ignorée 20,00 €'))).toBeVisible();
     expect(repository.data.get(HID)?.transactions[0]?.manual).toEqual({
       kind: 'split',
       parts: [

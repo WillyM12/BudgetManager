@@ -1,5 +1,6 @@
 import {
   allocations,
+  formatEuro,
   classify,
   effectiveRules,
   type BankTransaction,
@@ -43,7 +44,9 @@ export function targetLabel(
 ): string {
   if (target.kind === 'ignore') return 'Ignorée';
   if (target.kind === 'split') {
-    return target.parts.map((p) => targetLabel(p.target, categories, charges)).join(' · ');
+    return target.parts
+      .map((p) => `${targetLabel(p.target, categories, charges)} ${formatEuro(p.amount)}`)
+      .join(' · ');
   }
   if (target.kind === 'charge') {
     return charges.find((c) => c.id === target.id)?.label ?? 'Charge supprimée';

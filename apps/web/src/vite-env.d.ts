@@ -12,4 +12,6 @@ interface ImportMetaEnv {
   readonly VITE_USE_EMULATORS?: string;
   /** Nom de l'environnement affiché dans l'appli hors production. */
   readonly VITE_ENV_LABEL?: string;
+  /** Adresse du service de synchronisation bancaire ; absente : pas de synchronisation. */
+  readonly VITE_BANK_SYNC_URL?: string;
 }

@@ -269,4 +269,11 @@ describe('autres chemins', () => {
   it('sont refusés par défaut', async () => {
     await assertFails(setDoc(doc(as(W), 'users', W), { a: 1 }));
   });
+
+  it('protègent la session bancaire, réservée au service de synchronisation', async () => {
+    await assertFails(getDoc(doc(as(W), 'bankSessions', HID)));
+    await assertFails(setDoc(doc(as(W), 'bankSessions', HID), { sessionId: 'x' }));
+    await assertFails(getDoc(doc(as(W), 'bankStates', 'etat')));
+    await assertFails(setDoc(doc(as(W), 'bankStates', 'etat'), { hid: HID }));
+  });
 });

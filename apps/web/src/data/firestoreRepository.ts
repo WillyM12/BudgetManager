@@ -22,6 +22,8 @@ import {
   type QuerySnapshot,
 } from 'firebase/firestore';
 import {
+  bankConnectionFromDoc,
+  bankTransactionFromDoc,
   categoryFromDoc,
   categoryToDoc,
   chargeFromDoc,
@@ -44,6 +46,7 @@ import { householdFromDoc, pickHousehold } from './converters';
 import {
   EMPTY_DATA,
   INITIAL_CATEGORIES,
+  type BankApi,
   type HouseholdData,
   type Invitation,
   type Repository,
@@ -101,11 +104,13 @@ const warnInvalid = (path: string) => (id: string, error: unknown) => {
   console.warn(`Document ignoré : ${path}/${id}`, error);
 };
 
-export function firestoreRepository(db: Firestore): Repository {
+export function firestoreRepository(db: Firestore, bank: BankApi | null = null): Repository {
   const household = (hid: string) => doc(db, 'households', hid);
   const sub = (hid: string, name: string) => collection(db, 'households', hid, name);
 
   return {
+    bank,
+
     watchHousehold(uid, onChange) {
       const mine = query(collection(db, 'households'), where('members', 'array-contains', uid));
       return resilientSnapshot(
@@ -155,6 +160,8 @@ export function firestoreRepository(db: Firestore): Repository {
         listen('charges', chargeFromDoc),
         listen('incomes', (_, d) => incomeFromDoc(d)),
         listen('housePayments', housePaymentFromDoc),
+        listen('transactions', bankTransactionFromDoc),
+        listen('bankConnections', (_, d) => bankConnectionFromDoc(d)),
       ];
       return () => {
         stops.forEach((stop) => {

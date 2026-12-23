@@ -22,6 +22,7 @@ import { TextField } from '../app/TextField';
 import ui from '../app/ui.module.css';
 import type { Invitation } from '../data/model';
 import { AppVersion } from './AppVersion';
+import { BankCard } from './BankCard';
 
 const percentInput = (fraction: number | undefined) =>
   fraction === undefined ? '' : toInputValue(fraction * 100);
@@ -36,6 +37,7 @@ export function SettingsScreen({ uid }: { uid: string }) {
   return (
     <Layout title="Réglages" kicker="Foyer">
       {household.members.length < 2 && <InvitationCard uid={uid} inviterName={me?.name ?? ''} />}
+      <BankCard />
       <HouseholdSettingsForm />
       {members.map((m) => (
         <MemberSettingsForm key={m.id} member={m} />

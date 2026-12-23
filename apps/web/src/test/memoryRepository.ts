@@ -15,6 +15,7 @@ import {
   EMPTY_DATA,
   INITIAL_CATEGORIES,
   type Household,
+  type BankApi,
   type HouseholdData,
   type Invitation,
   type Repository,
@@ -27,6 +28,7 @@ export class MemoryRepository implements Repository {
   private householdListeners = new Set<() => void>();
   private dataListeners = new Set<() => void>();
   private counter = 0;
+  bank: BankApi | null = null;
 
   newId(): string {
     this.counter += 1;
@@ -279,6 +281,8 @@ export function referenceHousehold(): MemoryRepository {
       { memberId: UID_B, month: '2026-11', salary: 2000, taxableIncome: 2200, mealVoucherCount: 0 },
     ],
     housePayments: [],
+    transactions: [],
+    bankConnections: [],
   });
   return repository;
 }

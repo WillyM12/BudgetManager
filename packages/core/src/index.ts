@@ -1,3 +1,4 @@
+export * from './bank.ts';
 export * from './budget.ts';
 export * from './documents.ts';
 export * from './house.ts';

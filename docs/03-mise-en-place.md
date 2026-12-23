@@ -51,7 +51,7 @@ Firebase ajoute souvent un suffixe à l'identifiant (par exemple `budgetmanager-
 6. **Connexion depuis le domaine de l'appli.** Safari, et Chrome sur mobile, cloisonnent le stockage par site : si la fenêtre de connexion Google s'ouvre sur `<projet>.firebaseapp.com`, elle ne retrouve pas son état (« missing initial state »). On la sert donc depuis `<projet>.web.app`, où Firebase Hosting fournit `/__/auth/handler` :
    * console Google Cloud du projet, **API et services → Identifiants**, client OAuth « Web client (auto created by Google Service) » ;
    * dans *URI de redirection autorisés*, ajouter `https://<projet>.web.app/__/auth/handler`.
-7. **Recette uniquement, après la première prévisualisation** (§6) : **Authentication → Paramètres → Domaines autorisés → Ajouter un domaine**, avec le domaine de l'adresse de prévisualisation (`<projet-recette>--preview-xxxx.web.app`). Sans cela, la connexion Google y est refusée. Toutes les pull requests partagent cette adresse ; elle ne change que si aucune prévisualisation n'a été publiée pendant 30 jours.
+7. **Recette uniquement, après la première prévisualisation** (§7) : **Authentication → Paramètres → Domaines autorisés → Ajouter un domaine**, avec le domaine de l'adresse de prévisualisation (`<projet-recette>--preview-xxxx.web.app`). Sans cela, la connexion Google y est refusée. Toutes les pull requests partagent cette adresse ; elle ne change que si aucune prévisualisation n'a été publiée pendant 30 jours.
 
 ## 3. Google Cloud : compte de service pour la CI
 
@@ -99,7 +99,34 @@ Pour **production** uniquement :
 * variable `BACKUP_AGE_RECIPIENT`, la clé publique `age1…` ;
 * *Deployment branches and tags* : *Selected branches and tags*, avec la règle `main`.
 
-## 6. Vérification
+## 6. Synchronisation bancaire (facultatif)
+
+Sans ces réglages, l'environnement se déploie sans synchronisation : l'appli l'indique dans les réglages. Il faut une application Enable Banking par environnement : *Sandbox* pour la recette, *Production* pour la production.
+
+1. **Enable Banking** ([Control Panel](https://enablebanking.com/cp/applications)) : créer l'application.
+   * *Redirect URL* : `https://bank-sync-dev.<sous-domaine>.workers.dev/callback` (recette) ou `https://bank-sync.<sous-domaine>.workers.dev/callback` (production).
+   * Production : politique de confidentialité `https://<projet>.web.app/confidentialite.html` et conditions `https://<projet>.web.app/conditions.html`.
+   * Clé : *Generate in the browser*. Le fichier `<app_id>.pem` téléchargé est la **clé privée** : ne jamais le mettre dans un dépôt.
+   * Production : *Activate by linking accounts*, puis autoriser le compte joint.
+2. **Cloudflare** : un compte gratuit. Noter l'*Account ID* et le sous-domaine `….workers.dev` (*Workers & Pages*). Créer un jeton d'API avec le modèle *Edit Cloudflare Workers*.
+3. **Google Cloud**, dans chaque projet Firebase : *IAM → Comptes de service → Créer* `bank-sync`, rôle **Cloud Datastore User**, puis *Clés → Ajouter une clé → JSON*. Supprimer le fichier une fois copié dans GitHub.
+4. **GitHub** :
+   * au niveau du dépôt : secret `CLOUDFLARE_API_TOKEN`, variable `CLOUDFLARE_ACCOUNT_ID` ;
+   * dans chaque environnement :
+
+| Type | Nom | Valeur |
+|---|---|---|
+| Variable | `EB_APP_ID` | identifiant de l'application Enable Banking |
+| Variable | `EB_ASPSP_NAME` | nom exact de la banque, tel qu'Enable Banking l'affiche |
+| Variable | `EB_ASPSP_COUNTRY` | pays de la banque (ex. `FR`) |
+| Variable | `EB_ACCOUNT_IBAN` | IBAN du compte joint, si plusieurs comptes sont autorisés à la banque |
+| Variable | `BANK_SYNC_URL` | `https://bank-sync[-dev].<sous-domaine>.workers.dev` |
+| Secret | `EB_PRIVATE_KEY` | contenu complet du fichier `.pem` |
+| Secret | `BANK_SYNC_SERVICE_ACCOUNT` | contenu du fichier JSON de l'étape 3 |
+
+5. Redéployer l'environnement (voir « Redéployer une version »), puis, dans l'appli : **Réglages → Compte joint → Relier le compte joint**.
+
+## 7. Vérification
 
 1. Relancer la CI d'une pull request ouverte (**Re-run all jobs**). La prévisualisation publie une adresse dans la pull request.
 2. Autoriser son domaine dans Firebase (§2, étape 7), puis s'y connecter avec Google. L'écran « Bonjour … » doit s'afficher.

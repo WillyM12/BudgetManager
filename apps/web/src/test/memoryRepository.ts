@@ -3,7 +3,7 @@
  * notifications synchrones à chaque écriture.
  */
 import type {
-  ClassTarget,
+  ManualTarget,
   Rule,
   HousePayment,
   Category,
@@ -221,7 +221,7 @@ export class MemoryRepository implements Repository {
     return this.update(hid, (d) => ({ ...d, rules: d.rules.filter((r) => r.id !== ruleId) }));
   }
 
-  classifyTransaction(hid: string, transactionId: string, target: ClassTarget | null) {
+  classifyTransaction(hid: string, transactionId: string, target: ManualTarget | null) {
     return this.update(hid, (d) => ({
       ...d,
       transactions: d.transactions.map((t) => {

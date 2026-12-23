@@ -6,8 +6,12 @@ import {
   normalize,
   suggestPattern,
   suggestTarget,
+  isValidSplit,
+  parseAmount,
+  toInputValue,
   type ClassTarget,
-  type Direction,
+  type ManualTarget,
+  type Split,
   type Rule,
 } from '@budget/core';
 import { useMemo, useState, type SyntheticEvent } from 'react';
@@ -19,20 +23,37 @@ import { useRepository } from '../app/RepositoryContext';
 import { Link, useRouter } from '../app/router';
 import { TextField } from '../app/TextField';
 import ui from '../app/ui.module.css';
+import { SplitEditor, type PartDraft } from './SplitEditor';
 
-type Kind = ClassTarget['kind'];
+type Kind = ManualTarget['kind'];
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'category', label: 'Catégorie' },
   { value: 'charge', label: 'Charge' },
+  { value: 'split', label: 'Répartir' },
   { value: 'ignore', label: 'Ignorer' },
 ];
 
-const DIRECTIONS: { value: Direction; label: string }[] = [
-  { value: 'debit', label: 'Débits' },
-  { value: 'credit', label: 'Crédits' },
-  { value: 'any', label: 'Les deux' },
-];
+const HINTS: Partial<Record<Kind, string>> = {
+  split: 'Pour un ticket qui mêle plusieurs catégories : chaque part compte dans la sienne.',
+  ignore: 'Pour un mouvement interne : il ne compte ni en dépense ni en entrée.',
+};
+
+/** Parts de départ : la répartition existante, ou la destination actuelle pour tout le montant. */
+function initialParts(initial: ManualTarget | undefined, total: number): PartDraft[] {
+  if (initial?.kind === 'split') {
+    return initial.parts.map((p, key) => ({
+      key,
+      destination: p.target.kind === 'ignore' ? 'ignore' : `${p.target.kind}:${p.target.id}`,
+      amount: toInputValue(p.amount),
+    }));
+  }
+  const first = initial && initial.kind !== 'ignore' ? `${initial.kind}:${initial.id}` : '';
+  return [
+    { key: 0, destination: first, amount: toInputValue(total) },
+    { key: 1, destination: '', amount: '' },
+  ];
+}
 
 const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: 'UTC' });
 
@@ -50,28 +71,34 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
     .toSorted((a, b) => a.order - b.order);
   const charges = data.charges.toSorted((a, b) => a.label.localeCompare(b.label, 'fr'));
 
-  const initial: ClassTarget | undefined = item
+  const initial: ManualTarget | undefined = item
     ? item.classification.status === 'unclassified'
       ? suggestTarget(item.transaction, data.transactions)
       : item.classification.target
     : undefined;
   const [kind, setKind] = useState<Kind>(initial?.kind ?? 'category');
-  const [targetId, setTargetId] = useState(initial && initial.kind !== 'ignore' ? initial.id : '');
+  const [targetId, setTargetId] = useState(
+    initial && (initial.kind === 'category' || initial.kind === 'charge') ? initial.id : '',
+  );
+  const total = Math.abs(item?.transaction.amount ?? 0);
+  const [parts, setParts] = useState(() => initialParts(initial, total));
+  const [nextKey, setNextKey] = useState(parts.length);
   const [makeRule, setMakeRule] = useState(item?.classification.status === 'unclassified');
   const [pattern, setPattern] = useState(() => suggestPattern(item?.transaction.label ?? ''));
-  const [direction, setDirection] = useState<Direction>(
-    (item?.transaction.amount ?? 0) < 0 ? 'debit' : 'credit',
-  );
   const [error, setError] = useState('');
 
   const draft: Rule = useMemo(
     () => ({
       id: 'brouillon',
       pattern,
-      direction,
-      target: kind === 'ignore' ? { kind } : { kind, id: targetId },
+      // Le signe du montant suffit : un remboursement va dans la même catégorie que l'achat.
+      direction: 'any',
+      target:
+        kind === 'ignore' || kind === 'split'
+          ? { kind: 'ignore' as const }
+          : { kind, id: targetId },
     }),
-    [pattern, direction, kind, targetId],
+    [pattern, kind, targetId],
   );
   const matching = useMemo(
     () => (normalize(pattern) ? data.transactions.filter((t) => matches(draft, t)).length : 0),
@@ -94,8 +121,36 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
   const { transaction, classification } = item;
   const target = draft.target;
 
+  function submitSplit() {
+    if (parts.some((p) => p.destination === '')) {
+      setError('Choisissez une destination pour chaque part.');
+      return;
+    }
+    const split: Split = {
+      kind: 'split',
+      parts: parts.map((p) => {
+        const [partKind, id = ''] = p.destination.split(':');
+        const target: ClassTarget =
+          partKind === 'ignore'
+            ? { kind: 'ignore' }
+            : { kind: partKind === 'charge' ? 'charge' : 'category', id };
+        return { target, amount: parseAmount(p.amount) ?? 0 };
+      }),
+    };
+    if (!isValidSplit(split, transaction.amount)) {
+      setError(`Les parts, toutes positives, doivent faire ${formatEuro(total)} au total.`);
+      return;
+    }
+    repository.classifyTransaction(household.id, transaction.id, split).catch(console.error);
+    navigate(back);
+  }
+
   function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
+    if (kind === 'split') {
+      submitSplit();
+      return;
+    }
     if (target.kind !== 'ignore' && !target.id) {
       setError(kind === 'charge' ? 'Choisissez une charge.' : 'Choisissez une catégorie.');
       return;
@@ -105,7 +160,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
       return;
     }
     const hid = household.id;
-    let manual: ClassTarget | null = target;
+    let manual: ClassTarget | null = kind === 'ignore' ? { kind: 'ignore' } : target;
     if (makeRule) {
       const rule: Rule = { ...draft, id: repository.newId(), pattern: pattern.trim() };
       repository.saveRule(hid, rule).catch(console.error);
@@ -174,11 +229,23 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
             setTargetId('');
             setError('');
           }}
-          {...(kind === 'ignore'
-            ? { hint: 'Pour un mouvement interne : il ne compte ni en dépense ni en entrée.' }
-            : {})}
+          {...(HINTS[kind] ? { hint: HINTS[kind] } : {})}
         />
-        {kind !== 'ignore' && (
+        {kind === 'split' && (
+          <SplitEditor
+            total={total}
+            parts={parts}
+            onChange={(next) => {
+              setParts(next);
+              setError('');
+            }}
+            newKey={() => {
+              setNextKey((k) => k + 1);
+              return nextKey;
+            }}
+          />
+        )}
+        {(kind === 'category' || kind === 'charge') && (
           <div className={ui.fieldset}>
             <span
               id="cible"
@@ -210,17 +277,19 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
           </div>
         )}
 
-        <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 600 }}>
-          <input
-            type="checkbox"
-            checked={makeRule}
-            onChange={(e) => {
-              setMakeRule(e.target.checked);
-            }}
-          />
-          Créer une règle pour les opérations semblables
-        </label>
-        {makeRule && (
+        {kind !== 'split' && (
+          <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 600 }}>
+            <input
+              type="checkbox"
+              checked={makeRule}
+              onChange={(e) => {
+                setMakeRule(e.target.checked);
+              }}
+            />
+            Créer une règle pour les opérations semblables
+          </label>
+        )}
+        {makeRule && kind !== 'split' && (
           <>
             <TextField
               label="Le libellé contient"
@@ -228,7 +297,6 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
               onChange={setPattern}
               autoCapitalize="characters"
             />
-            <Choice legend="Sens" options={DIRECTIONS} value={direction} onChange={setDirection} />
             <p className={ui.sub}>
               {matching} opération{matching > 1 ? 's' : ''} correspond{matching > 1 ? 'ent' : ''} à
               cette règle, passées comme futures.

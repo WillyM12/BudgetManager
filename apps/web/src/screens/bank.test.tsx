@@ -1,5 +1,6 @@
 import type { BankConnection, BankTransaction } from '@budget/core';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
+import { reportWriteError } from '../data/writeErrors';
 import userEvent from '@testing-library/user-event';
 import { HID, referenceHousehold, UID_A } from '../test/memoryRepository';
 import { renderApp } from '../test/renderApp';
@@ -130,7 +131,7 @@ describe('classement des opérations', () => {
     expect(repository.data.get(HID)?.rules).toEqual([
       expect.objectContaining({
         pattern: 'SUPERMARCHE DU CENTRE',
-        direction: 'debit',
+        direction: 'any',
         target: { kind: 'category', id: 'cat-1' },
       }),
     ]);
@@ -161,6 +162,81 @@ describe('classement des opérations', () => {
     expect(repository.data.get(HID)?.transactions[0]?.manual).toBeUndefined();
   });
 
+  it('répartit un ticket entre plusieurs catégories, dont une nouvelle', async () => {
+    const repository = household({
+      connection,
+      transactions: [tx('a', '2026-12-03', 'CB SUPERMARCHE 03/12', -84.27)],
+    });
+    renderApp({ repository, path: '/operations/a', user: camille });
+    await userEvent.click(screen.getByRole('radio', { name: 'Répartir' }));
+    expect(screen.queryByRole('checkbox', { name: /Créer une règle/ })).toBeNull();
+
+    // Toute la somme va d'abord à la première part.
+    expect(
+      screen.getAllByLabelText('Montant (€)').map((i) => (i as HTMLInputElement).value),
+    ).toEqual(['84,27', '']);
+    await userEvent.selectOptions(screen.getByLabelText('Part 1'), 'Vie courante');
+    const [first, second] = screen.getAllByLabelText('Montant (€)');
+    await userEvent.clear(first as HTMLElement);
+    await userEvent.type(first as HTMLElement, '64,27');
+    await userEvent.type(second as HTMLElement, '15');
+    expect(screen.getByText(euro('Reste à répartir : 5,00 €'))).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Nouvelle catégorie' }));
+    await userEvent.type(screen.getByLabelText('Nom de la catégorie'), 'Autre');
+    await userEvent.click(screen.getByRole('button', { name: 'Créer' }));
+    expect(screen.getByLabelText('Part 2')).toHaveDisplayValue('Autre');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(euro('84,27 € au total'));
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Ajouter une part' }));
+    expect(screen.getAllByLabelText('Montant (€)').at(-1)).toHaveValue('5');
+    await userEvent.selectOptions(screen.getByLabelText('Part 3'), 'Enfant');
+    expect(screen.getByText('Tout le montant est réparti.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
+
+    const autre = repository.data.get(HID)?.categories.find((c) => c.name === 'Autre');
+    expect(repository.data.get(HID)?.transactions[0]?.manual).toEqual({
+      kind: 'split',
+      parts: [
+        { target: { kind: 'category', id: 'cat-1' }, amount: 64.27 },
+        { target: { kind: 'category', id: autre?.id }, amount: 15 },
+        { target: { kind: 'category', id: 'cat-2' }, amount: 5 },
+      ],
+    });
+    expect(
+      screen.getByText(euro('Vie courante 64,27 € · Autre 15,00 € · Enfant 5,00 €')),
+    ).toBeVisible();
+  });
+
+  it('ignore une part d’un ticket, qui ne compte plus dans les dépenses', async () => {
+    const repository = household({
+      connection,
+      transactions: [tx('a', '2026-12-03', 'CB SUPERMARCHE 03/12', -84.27)],
+    });
+    renderApp({ repository, path: '/operations/a', user: camille });
+    await userEvent.click(screen.getByRole('radio', { name: 'Répartir' }));
+    await userEvent.selectOptions(screen.getByLabelText('Part 1'), 'Vie courante');
+    const [first, second] = screen.getAllByLabelText('Montant (€)');
+    await userEvent.clear(first as HTMLElement);
+    await userEvent.type(first as HTMLElement, '64,27');
+    await userEvent.type(second as HTMLElement, '20');
+    await userEvent.selectOptions(screen.getByLabelText('Part 2'), 'Ignorer (ne compte pas)');
+    await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
+
+    const hero = screen.getByRole('region', { name: 'Dépenses du mois' });
+    expect(within(hero).getByText(euro('64,27 €'))).toBeVisible();
+    expect(screen.getByText(euro('Vie courante 64,27 € · Ignorée 20,00 €'))).toBeVisible();
+    expect(repository.data.get(HID)?.transactions[0]?.manual).toEqual({
+      kind: 'split',
+      parts: [
+        { target: { kind: 'category', id: 'cat-1' }, amount: 64.27 },
+        { target: { kind: 'ignore' }, amount: 20 },
+      ],
+    });
+  });
+
   it('liste les règles avec leur nombre d’opérations, et les supprime', async () => {
     const repository = household({
       connection,
@@ -182,11 +258,24 @@ describe('classement des opérations', () => {
     }
     renderApp({ repository, path: '/reglages', user: camille });
     const card = screen.getByRole('region', { name: 'Règles de classement' });
-    expect(within(card).getByText(/débits · 1 opération/)).toBeVisible();
+    expect(within(card).getByText(/débits seulement · 1 opération/)).toBeVisible();
     await userEvent.click(
       within(card).getByRole('button', { name: 'Supprimer la règle « PHARMACIE »' }),
     );
     expect(within(card).getByText(/Aucune règle pour l’instant/)).toBeVisible();
+  });
+});
+
+describe('modification refusée par le serveur', () => {
+  it('s’affiche dans l’appli, et se ferme', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderApp({ repository: household({ connection }), path: '/operations', user: camille });
+    act(() => {
+      reportWriteError({ code: 'permission-denied' });
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Le serveur a refusé cette modification');
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer le message' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

@@ -5,10 +5,11 @@ import { useHousehold } from '../app/HouseholdContext';
 import { useRepository } from '../app/RepositoryContext';
 import ui from '../app/ui.module.css';
 
+/** Règles anciennes limitées à un sens ; les nouvelles s'appliquent aux deux. */
 const DIRECTION: Record<Direction, string> = {
-  debit: 'débits',
-  credit: 'crédits',
-  any: 'débits et crédits',
+  debit: 'débits seulement · ',
+  credit: 'crédits seulement · ',
+  any: '',
 };
 
 /** Règles de classement du foyer, avec le nombre d'opérations classées (spec §5.5). */
@@ -38,7 +39,8 @@ export function RulesCard() {
                   « {rule.pattern} » → {targetLabel(rule.target, data.categories, data.charges)}
                   <br />
                   <span className={ui.sub}>
-                    {DIRECTION[rule.direction]} · {count} opération{count > 1 ? 's' : ''}
+                    {DIRECTION[rule.direction]}
+                    {count} opération{count > 1 ? 's' : ''}
                   </span>
                 </span>
                 <button

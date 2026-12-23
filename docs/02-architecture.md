@@ -66,7 +66,7 @@ households/{hid}
   ├── housePayments/{id}             apport, mensualité ou travaux ; montant par membre ; source
   ├── bankConnections/{id}           compte joint : IBAN masqué, expiration du consentement (aucun jeton)
   ├── transactions/{bankTxId}        opération (écrite par le worker), classement manuel éventuel
-  └── rules/{id}                     motif, sens (débit, crédit, les deux), cible : catégorie, charge ou « ignorer »
+  └── rules/{id}                     motif, cible : catégorie, charge ou « ignorer » (débits et crédits)
 
 invitations/{code}                   foyer, créateur, prénom affiché, expiration (7 jours)
 bankSessions/{hid}                   session Enable Banking du foyer (worker uniquement)
@@ -87,7 +87,7 @@ Les règles sont testées automatiquement avec l'émulateur.
 1. **Autorisation initiale.** Depuis les réglages, l'appli appelle le worker (`POST /connect`, jeton Firebase), qui renvoie l'adresse de la banque. Le retour arrive sur `/callback`, avec un état à usage unique valable 1 heure. La session est enregistrée dans `bankSessions/{hid}`, puis l'appli est rouverte sur `/reglages?banque=…`.
    En mode restreint d'Enable Banking, le compte doit aussi avoir été lié une fois dans le Control Panel.
 2. **Synchronisation planifiée.** Une tâche cron tourne 4 fois par jour (7 h, 12 h, 17 h et 21 h, heure d'hiver). Elle lit les opérations comptabilisées depuis 10 jours avant la dernière synchronisation (90 jours la première fois) et les écrit dans Firestore. L'identifiant d'une opération est stable : les champs de classement écrits par l'appli sont conservés.
-   Le classement n'est pas fait par le worker : l'appli applique les règles du module `core` (`classify.ts`) à l'affichage, si bien qu'une nouvelle règle reclasse aussi les opérations passées. Seul le classement manuel est enregistré, dans le champ `manual` de l'opération : c'est le seul champ que le client peut y écrire.
+   Le classement n'est pas fait par le worker : l'appli applique les règles du module `core` (`classify.ts`) à l'affichage, si bien qu'une nouvelle règle reclasse aussi les opérations passées. Seul le classement manuel est enregistré, dans le champ `manual` de l'opération : c'est le seul champ que le client peut y écrire. Il désigne une destination, ou une **répartition** de 2 à 20 parts (catégories, charges, ou parts ignorées) dont la somme égale le montant de l'opération.
 3. **« Actualiser ».** Un appel authentifié avec le jeton Firebase de l'utilisateur, que le worker vérifie. Il est limité par la banque.
 4. **Expiration.** Le consentement dure environ 180 jours. Le worker enregistre la date d'expiration, et l'appli prévient 15 jours avant.
 5. **Secrets du worker** : clé privée Enable Banking, compte de service Firebase. Rien de tout cela n'est dans le dépôt.

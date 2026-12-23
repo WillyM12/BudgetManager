@@ -32,6 +32,14 @@ service cloud.firestore {
             || (target.kind == 'ignore' && target.keys().hasOnly(['kind'])));
     }
 
+    // Classement manuel : une destination, ou une répartition de 2 à 20 parts
+    // (le détail des parts est vérifié par l'appli, core/classify.ts).
+    function validManual(manual) {
+      return validTarget(manual)
+        || (manual is map && manual.kind == 'split' && manual.keys().hasOnly(['kind', 'parts'])
+            && manual.parts is list && manual.parts.size() >= 2 && manual.parts.size() <= 20);
+    }
+
     function isMember(hid) {
       return signedIn() && request.auth.uid in household(hid).members;
     }
@@ -77,7 +85,7 @@ service cloud.firestore {
         // Opération : le client n'en modifie que le classement manuel.
         allow update: if isMember(hid) && collection == 'transactions'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['manual'])
-          && (!('manual' in request.resource.data) || validTarget(request.resource.data.manual));
+          && (!('manual' in request.resource.data) || validManual(request.resource.data.manual));
 
         // Mois : créé à la clôture, puis figé (spec §6).
         allow create: if isMemberAfter(hid) && collection == 'months';

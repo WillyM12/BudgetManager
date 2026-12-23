@@ -1,7 +1,7 @@
 import { formatEuro } from '@budget/core';
 import { useMemo, useState } from 'react';
 import {
-  isCounted,
+  countedAmount,
   targetLabel,
   useClassified,
   type ClassifiedTransaction,
@@ -43,13 +43,9 @@ export function OperationsScreen() {
 
   const monthItems = useMemo(() => groupByDay(items, month), [items, month]);
   const all = monthItems.flatMap(([, list]) => list);
-  const counted = all.filter(isCounted);
-  const income = counted
-    .filter((i) => i.transaction.amount > 0)
-    .reduce((sum, i) => sum + i.transaction.amount, 0);
-  const spent = counted
-    .filter((i) => i.transaction.amount < 0)
-    .reduce((sum, i) => sum - i.transaction.amount, 0);
+  const amounts = all.map(countedAmount);
+  const income = amounts.filter((a) => a > 0).reduce((sum, a) => sum + a, 0);
+  const spent = amounts.filter((a) => a < 0).reduce((sum, a) => sum - a, 0);
   const toClassify = all.filter((i) => i.classification.status === 'unclassified').length;
   const days = onlyToClassify
     ? monthItems

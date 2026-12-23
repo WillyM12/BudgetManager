@@ -1,14 +1,19 @@
 import type { BankTransaction, MonthKey } from '@budget/core';
 
-/** Opérations du mois, par jour, de la plus récente à la plus ancienne. */
-export function groupByDay(
-  transactions: readonly BankTransaction[],
+/** Éléments du mois, par jour, du plus récent au plus ancien. */
+export function groupByDay<T extends { readonly transaction: BankTransaction }>(
+  items: readonly T[],
   month: MonthKey,
-): [string, BankTransaction[]][] {
-  const days = new Map<string, BankTransaction[]>();
-  const sorted = transactions
-    .filter((t) => t.date.startsWith(`${month}-`))
-    .toSorted((a, b) => b.date.localeCompare(a.date) || a.amount - b.amount);
-  for (const t of sorted) days.set(t.date, [...(days.get(t.date) ?? []), t]);
+): [string, T[]][] {
+  const days = new Map<string, T[]>();
+  const sorted = items
+    .filter((i) => i.transaction.date.startsWith(`${month}-`))
+    .toSorted(
+      (a, b) =>
+        b.transaction.date.localeCompare(a.transaction.date) ||
+        a.transaction.amount - b.transaction.amount,
+    );
+  for (const i of sorted)
+    days.set(i.transaction.date, [...(days.get(i.transaction.date) ?? []), i]);
   return [...days];
 }

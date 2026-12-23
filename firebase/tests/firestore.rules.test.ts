@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -149,6 +150,20 @@ describe('opérations bancaires', () => {
     await assertSucceeds(getDoc(tx));
     await assertFails(setDoc(tx, { amount: 0 }));
     await assertFails(setDoc(doc(as(W), 'households', HID, 'bankConnections', 'cm'), {}));
+  });
+
+  it('ne se modifient que dans leur classement manuel, par un membre', async () => {
+    const tx = (uid: string) => doc(as(uid), 'households', HID, 'transactions', 't1');
+    await assertSucceeds(updateDoc(tx(W), { manual: { kind: 'category', id: 'cat-1' } }));
+    await assertSucceeds(updateDoc(tx(L), { manual: { kind: 'ignore' } }));
+    await assertSucceeds(updateDoc(tx(W), { manual: deleteField() }));
+    await assertFails(updateDoc(tx(W), { amount: 1 }));
+    await assertFails(updateDoc(tx(W), { manual: { kind: 'category', id: 'c' }, label: 'x' }));
+    await assertFails(updateDoc(tx(W), { manual: { kind: 'category' } }));
+    await assertFails(updateDoc(tx(W), { manual: { kind: 'ignore', id: 'x' } }));
+    await assertFails(updateDoc(tx(W), { manual: 'ignore' }));
+    await assertFails(updateDoc(tx(STRANGER), { manual: { kind: 'ignore' } }));
+    await assertFails(deleteDoc(tx(W)));
   });
 });
 

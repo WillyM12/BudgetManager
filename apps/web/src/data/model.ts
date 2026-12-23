@@ -3,6 +3,8 @@
  * Les types métier viennent de @budget/core ; ce fichier ajoute le foyer.
  */
 import type {
+  ClassTarget,
+  Rule,
   BankConnection,
   BankTransaction,
   Category,
@@ -38,6 +40,8 @@ export interface HouseholdData {
   readonly transactions: readonly BankTransaction[];
   /** Connexion au compte joint : au plus une. */
   readonly bankConnections: readonly BankConnection[];
+  /** Règles de classement des opérations. */
+  readonly rules: readonly Rule[];
 }
 
 export const EMPTY_DATA: HouseholdData = {
@@ -49,6 +53,7 @@ export const EMPTY_DATA: HouseholdData = {
   housePayments: [],
   transactions: [],
   bankConnections: [],
+  rules: [],
 };
 
 /** Service de synchronisation bancaire (workers/bank-sync). */
@@ -101,6 +106,14 @@ export interface Repository {
   deleteCharge(hid: string, chargeId: string): Promise<void>;
   saveHousePayment(hid: string, payment: HousePayment): Promise<void>;
   deleteHousePayment(hid: string, paymentId: string): Promise<void>;
+  saveRule(hid: string, rule: Rule): Promise<void>;
+  deleteRule(hid: string, ruleId: string): Promise<void>;
+  /** Classement manuel d'une opération ; `null` le retire (les règles s'appliquent). */
+  classifyTransaction(
+    hid: string,
+    transactionId: string,
+    target: ClassTarget | null,
+  ): Promise<void>;
   /** Identifiant d'un nouveau document (généré hors ligne). */
   newId(): string;
   /** Synchronisation bancaire ; absente dans un environnement sans service (prévisualisation). */

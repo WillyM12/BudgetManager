@@ -24,6 +24,14 @@ service cloud.firestore {
       return ['transactions', 'bankConnections'];
     }
 
+    // Classement : une catégorie ou une charge (avec son identifiant), ou ignorée.
+    function validTarget(target) {
+      return target is map
+        && ((target.kind in ['category', 'charge'] && target.keys().hasOnly(['kind', 'id'])
+              && target.id is string && target.id.size() > 0)
+            || (target.kind == 'ignore' && target.keys().hasOnly(['kind'])));
+    }
+
     function isMember(hid) {
       return signedIn() && request.auth.uid in household(hid).members;
     }
@@ -65,6 +73,11 @@ service cloud.firestore {
         allow read: if isMember(hid)
           && (collection in editable() || collection in workerOnly() || collection == 'months');
         allow write: if isMemberAfter(hid) && collection in editable();
+
+        // Opération : le client n'en modifie que le classement manuel.
+        allow update: if isMember(hid) && collection == 'transactions'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['manual'])
+          && (!('manual' in request.resource.data) || validTarget(request.resource.data.manual));
 
         // Mois : créé à la clôture, puis figé (spec §6).
         allow create: if isMemberAfter(hid) && collection == 'months';

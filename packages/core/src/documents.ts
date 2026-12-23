@@ -186,6 +186,7 @@ export const COLLECTIONS = {
   housePayments: 'housePayments',
   transactions: 'transactions',
   bankConnections: 'bankConnections',
+  rules: 'rules',
 } as const;
 
 /** Identifiants des documents datés ou mensuels. */

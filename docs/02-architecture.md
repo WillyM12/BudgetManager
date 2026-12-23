@@ -65,8 +65,8 @@ households/{hid}
   ├── months/{YYYY-MM}               clôture : calcul figé, solde du compte joint, report des TR
   ├── housePayments/{id}             apport, mensualité ou travaux ; montant par membre ; source
   ├── bankConnections/{id}           compte joint : IBAN masqué, expiration du consentement (aucun jeton)
-  ├── transactions/{bankTxId}        opération, statut de classement, cible
-  └── rules/{id}                     motif, sens, cible, compteur
+  ├── transactions/{bankTxId}        opération (écrite par le worker), classement manuel éventuel
+  └── rules/{id}                     motif, sens (débit, crédit, les deux), cible : catégorie, charge ou « ignorer »
 
 invitations/{code}                   foyer, créateur, prénom affiché, expiration (7 jours)
 bankSessions/{hid}                   session Enable Banking du foyer (worker uniquement)
@@ -76,7 +76,7 @@ bankStates/{state}                   demande de connexion en cours, 1 heure (wor
 Règles d'accès :
 * lecture et écriture réservées à `request.auth.uid in households/{hid}.members` ;
 * un foyer est créé par un seul membre, lui-même. Le conjoint le rejoint avec un lien d'invitation : le code (20 caractères aléatoires) est le secret partagé, lisible à l'unité mais jamais listable. L'adhésion n'est acceptée que pour un foyer d'un seul membre, avec un code valide et non expiré, en n'ajoutant que soi-même ;
-* `transactions` et `bankConnections` sont en lecture seule côté client : seul le worker y écrit, avec un compte de service ;
+* `transactions` et `bankConnections` sont écrites par le worker, avec un compte de service. Le client ne modifie d'une opération que son classement manuel (`manual`) ;
 * `bankSessions` et `bankStates` sont inaccessibles au client ;
 * `months/*` ne peut plus être modifié une fois clôturé.
 
@@ -87,7 +87,7 @@ Les règles sont testées automatiquement avec l'émulateur.
 1. **Autorisation initiale.** Depuis les réglages, l'appli appelle le worker (`POST /connect`, jeton Firebase), qui renvoie l'adresse de la banque. Le retour arrive sur `/callback`, avec un état à usage unique valable 1 heure. La session est enregistrée dans `bankSessions/{hid}`, puis l'appli est rouverte sur `/reglages?banque=…`.
    En mode restreint d'Enable Banking, le compte doit aussi avoir été lié une fois dans le Control Panel.
 2. **Synchronisation planifiée.** Une tâche cron tourne 4 fois par jour (7 h, 12 h, 17 h et 21 h, heure d'hiver). Elle lit les opérations comptabilisées depuis 10 jours avant la dernière synchronisation (90 jours la première fois) et les écrit dans Firestore. L'identifiant d'une opération est stable : les champs de classement écrits par l'appli sont conservés.
-   Les règles de classement du module `core` s'y appliqueront (lot 0.4, étape suivante).
+   Le classement n'est pas fait par le worker : l'appli applique les règles du module `core` (`classify.ts`) à l'affichage, si bien qu'une nouvelle règle reclasse aussi les opérations passées. Seul le classement manuel est enregistré, dans le champ `manual` de l'opération : c'est le seul champ que le client peut y écrire.
 3. **« Actualiser ».** Un appel authentifié avec le jeton Firebase de l'utilisateur, que le worker vérifie. Il est limité par la banque.
 4. **Expiration.** Le consentement dure environ 180 jours. Le worker enregistre la date d'expiration, et l'appli prévient 15 jours avant.
 5. **Secrets du worker** : clé privée Enable Banking, compte de service Firebase. Rien de tout cela n'est dans le dépôt.

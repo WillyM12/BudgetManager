@@ -3,6 +3,8 @@
  * notifications synchrones à chaque écriture.
  */
 import type {
+  ClassTarget,
+  Rule,
   HousePayment,
   Category,
   Charge,
@@ -207,6 +209,30 @@ export class MemoryRepository implements Repository {
       housePayments: d.housePayments.filter((p) => p.id !== paymentId),
     }));
   }
+
+  saveRule(hid: string, rule: Rule) {
+    return this.update(hid, (d) => ({
+      ...d,
+      rules: [...d.rules.filter((r) => r.id !== rule.id), rule],
+    }));
+  }
+
+  deleteRule(hid: string, ruleId: string) {
+    return this.update(hid, (d) => ({ ...d, rules: d.rules.filter((r) => r.id !== ruleId) }));
+  }
+
+  classifyTransaction(hid: string, transactionId: string, target: ClassTarget | null) {
+    return this.update(hid, (d) => ({
+      ...d,
+      transactions: d.transactions.map((t) => {
+        if (t.id !== transactionId) return t;
+        if (target) return { ...t, manual: target };
+        return Object.fromEntries(
+          Object.entries(t).filter(([key]) => key !== 'manual'),
+        ) as unknown as typeof t;
+      }),
+    }));
+  }
 }
 
 export const UID_A = 'uid-membre-a';
@@ -283,6 +309,7 @@ export function referenceHousehold(): MemoryRepository {
     housePayments: [],
     transactions: [],
     bankConnections: [],
+    rules: [],
   });
   return repository;
 }

@@ -1,6 +1,7 @@
 import { formatEuro } from '@budget/core';
 import { monthAlerts, visibleAlerts, type AlertView } from '../app/alerts';
 import { useMonthBudget, type MonthBudget } from '../app/budget';
+import { useClassified } from '../app/classification';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
@@ -77,8 +78,31 @@ function ReadyHome({
         </Link>
       </section>
 
+      <ToClassifyCard />
       <AlertsCard alerts={alerts} />
     </>
+  );
+}
+
+/** Opérations du mois que les règles ne reconnaissent pas (spec §5.1). */
+function ToClassifyCard() {
+  const { month } = useMonth();
+  const { items } = useClassified();
+  const count = items.filter(
+    (i) => i.classification.status === 'unclassified' && i.transaction.date.startsWith(`${month}-`),
+  ).length;
+  if (count === 0) return null;
+  return (
+    <section className={ui.card} aria-labelledby="a-classer">
+      <div className={ui.row}>
+        <h2 id="a-classer" style={{ margin: 0, fontSize: 16 }}>
+          {count} opération{count > 1 ? 's' : ''} à classer
+        </h2>
+        <Link to="/operations?filtre=a-classer" className={ui.link}>
+          Classer
+        </Link>
+      </div>
+    </section>
   );
 }
 

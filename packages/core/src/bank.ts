@@ -2,6 +2,8 @@
  * Suivi bancaire (docs/02-architecture.md §5) : opérations du compte joint,
  * écrites par le service de synchronisation et lues par l'appli.
  */
+import type { ClassTarget } from './classify.ts';
+import { targetFromDoc } from './classify.ts';
 import type { DocData } from './documents.ts';
 
 /** Opération du compte joint. Montant signé : négatif pour un débit. */
@@ -12,6 +14,8 @@ export interface BankTransaction {
   readonly label: string;
   readonly amount: number;
   readonly currency: string;
+  /** Classement manuel, fait dans l'appli (le seul champ que le client écrit). */
+  readonly manual?: ClassTarget;
 }
 
 /** État de la connexion au compte joint, sans aucun jeton. */
@@ -33,12 +37,14 @@ export function bankTransactionFromDoc(id: string, data: DocData): BankTransacti
   if (typeof date !== 'string' || !DATE.test(date))
     throw new Error(`Date invalide : ${String(date)}`);
   if (typeof amount !== 'number' || !Number.isFinite(amount)) throw new Error('Montant invalide');
+  const manual = targetFromDoc(data.manual);
   return {
     id,
     date,
     label: typeof label === 'string' ? label : '',
     amount,
     currency: typeof currency === 'string' ? currency : 'EUR',
+    ...(manual ? { manual } : {}),
   };
 }
 

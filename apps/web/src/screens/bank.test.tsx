@@ -75,8 +75,8 @@ describe('opérations du compte joint', () => {
         .getAllByRole('listitem')
         .map((li) => li.textContent),
     ).toEqual([
-      expect.stringMatching(/^CB SUPERMARCHE-54,20\s€$/),
-      expect.stringMatching(/^CB BOULANGERIE-4,80\s€$/),
+      expect.stringMatching(/^CB SUPERMARCHEÀ classer-54,20\s€$/),
+      expect.stringMatching(/^CB BOULANGERIEÀ classer-4,80\s€$/),
     ]);
     expect(screen.getByText(euro('\\+1 980,00 €'))).toBeVisible();
     expect(screen.queryByText('CB NOVEMBRE')).toBeNull();
@@ -99,6 +99,94 @@ describe('opérations du compte joint', () => {
       'href',
       '/reglages',
     );
+  });
+});
+
+describe('classement des opérations', () => {
+  it('classe une opération en créant une règle, qui reconnaît aussi les semblables', async () => {
+    const repository = household({
+      connection,
+      transactions: [
+        tx('a', '2026-12-03', 'CB SUPERMARCHE DU CENTRE 03/12', -54.2),
+        tx('b', '2026-12-08', 'CB SUPERMARCHE DU CENTRE 08/12', -20),
+        tx('c', '2026-12-05', 'VIR CAMILLE', 1980),
+      ],
+    });
+    renderApp({ repository, path: '/', user: camille });
+    await userEvent.click(screen.getByRole('link', { name: 'Classer' }));
+    expect(screen.getByRole('button', { name: 'À classer (3)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await userEvent.click(screen.getByRole('link', { name: /SUPERMARCHE DU CENTRE 03\/12/ }));
+    expect(screen.getByLabelText('Le libellé contient')).toHaveValue('SUPERMARCHE DU CENTRE');
+    expect(screen.getByText(/2 opérations correspondent/)).toBeVisible();
+    await userEvent.click(screen.getByRole('radio', { name: 'Vie courante' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
+
+    // Retour à la liste filtrée : les deux opérations semblables sont classées.
+    expect(screen.getByRole('button', { name: 'À classer (1)' })).toBeVisible();
+    expect(repository.data.get(HID)?.rules).toEqual([
+      expect.objectContaining({
+        pattern: 'SUPERMARCHE DU CENTRE',
+        direction: 'debit',
+        target: { kind: 'category', id: 'cat-1' },
+      }),
+    ]);
+    expect(repository.data.get(HID)?.transactions.some((t) => t.manual)).toBe(false);
+  });
+
+  it('ignore un mouvement interne à la main, sans règle', async () => {
+    const repository = household({
+      connection,
+      transactions: [
+        tx('c', '2026-12-05', 'VIR CAMILLE', 1980),
+        tx('d', '2026-12-06', 'CB PHARMACIE', -9),
+      ],
+    });
+    renderApp({ repository, path: '/operations/c', user: camille });
+    await userEvent.click(screen.getByRole('radio', { name: 'Ignorer' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Créer une règle/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
+
+    const hero = screen.getByRole('region', { name: 'Dépenses du mois' });
+    // Le virement ignoré ne compte plus dans les entrées.
+    expect(within(hero).getByText(euro('Entrées : 0,00 €'))).toBeVisible();
+    expect(screen.getByText('Ignorée')).toBeVisible();
+    expect(repository.data.get(HID)?.transactions[0]?.manual).toEqual({ kind: 'ignore' });
+
+    await userEvent.click(screen.getByRole('link', { name: /VIR CAMILLE/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer le classement manuel' }));
+    expect(repository.data.get(HID)?.transactions[0]?.manual).toBeUndefined();
+  });
+
+  it('liste les règles avec leur nombre d’opérations, et les supprime', async () => {
+    const repository = household({
+      connection,
+      transactions: [tx('a', '2026-12-03', 'CB PHARMACIE', -9)],
+    });
+    const data = repository.data.get(HID);
+    if (data) {
+      repository.data.set(HID, {
+        ...data,
+        rules: [
+          {
+            id: 'r1',
+            pattern: 'PHARMACIE',
+            direction: 'debit',
+            target: { kind: 'category', id: 'cat-1' },
+          },
+        ],
+      });
+    }
+    renderApp({ repository, path: '/reglages', user: camille });
+    const card = screen.getByRole('region', { name: 'Règles de classement' });
+    expect(within(card).getByText(/débits · 1 opération/)).toBeVisible();
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Supprimer la règle « PHARMACIE »' }),
+    );
+    expect(within(card).getByText(/Aucune règle pour l’instant/)).toBeVisible();
   });
 });
 

@@ -64,14 +64,14 @@ describe('classement', () => {
     });
   });
 
-  it('reconnaît le motif bancaire d’une charge, en débit seulement', () => {
+  it('reconnaît le motif bancaire d’une charge, remboursement compris', () => {
     expect(classify(tx('c', 'PRLV ASSURANCE HABITATION', -38.5), rules)).toEqual({
       status: 'rule',
       target: { kind: 'charge', id: 'assurance' },
       ruleId: 'charge:assurance',
     });
-    expect(classify(tx('d', 'REMB ASSURANCE HABITATION', 20), rules)).toEqual({
-      status: 'unclassified',
+    expect(classify(tx('d', 'REMB ASSURANCE HABITATION', 20), rules)).toMatchObject({
+      ruleId: 'charge:assurance',
     });
   });
 
@@ -85,6 +85,7 @@ describe('classement', () => {
     });
     const debit = effectiveRules([rule('d', 'PHARMACIE', { direction: 'debit' })], []);
     expect(classify(tx('h', 'PHARMACIE', -9), debit)).toMatchObject({ ruleId: 'd' });
+    expect(classify(tx('i', 'PHARMACIE', 9), debit)).toEqual({ status: 'unclassified' });
   });
 
   it('compte les opérations classées par chaque règle', () => {

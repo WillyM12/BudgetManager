@@ -7,7 +7,6 @@ import {
   suggestPattern,
   suggestTarget,
   type ClassTarget,
-  type Direction,
   type Rule,
 } from '@budget/core';
 import { useMemo, useState, type SyntheticEvent } from 'react';
@@ -26,12 +25,6 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'category', label: 'Catégorie' },
   { value: 'charge', label: 'Charge' },
   { value: 'ignore', label: 'Ignorer' },
-];
-
-const DIRECTIONS: { value: Direction; label: string }[] = [
-  { value: 'debit', label: 'Débits' },
-  { value: 'credit', label: 'Crédits' },
-  { value: 'any', label: 'Les deux' },
 ];
 
 const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: 'UTC' });
@@ -59,19 +52,17 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
   const [targetId, setTargetId] = useState(initial && initial.kind !== 'ignore' ? initial.id : '');
   const [makeRule, setMakeRule] = useState(item?.classification.status === 'unclassified');
   const [pattern, setPattern] = useState(() => suggestPattern(item?.transaction.label ?? ''));
-  const [direction, setDirection] = useState<Direction>(
-    (item?.transaction.amount ?? 0) < 0 ? 'debit' : 'credit',
-  );
   const [error, setError] = useState('');
 
   const draft: Rule = useMemo(
     () => ({
       id: 'brouillon',
       pattern,
-      direction,
+      // Le signe du montant suffit : un remboursement va dans la même catégorie que l'achat.
+      direction: 'any',
       target: kind === 'ignore' ? { kind } : { kind, id: targetId },
     }),
-    [pattern, direction, kind, targetId],
+    [pattern, kind, targetId],
   );
   const matching = useMemo(
     () => (normalize(pattern) ? data.transactions.filter((t) => matches(draft, t)).length : 0),
@@ -228,7 +219,6 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
               onChange={setPattern}
               autoCapitalize="characters"
             />
-            <Choice legend="Sens" options={DIRECTIONS} value={direction} onChange={setDirection} />
             <p className={ui.sub}>
               {matching} opération{matching > 1 ? 's' : ''} correspond{matching > 1 ? 'ent' : ''} à
               cette règle, passées comme futures.

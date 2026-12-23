@@ -49,7 +49,7 @@ export function normalize(text: string): string {
 export const CHARGE_RULE_PREFIX = 'charge:';
 
 /**
- * Règles applicables : les motifs bancaires des charges (débits) et les règles
+ * Règles applicables : les motifs bancaires des charges et les règles
  * du foyer. Quand plusieurs correspondent, le motif le plus long, donc le plus
  * précis, l'emporte ; à longueur égale, le motif d'une charge.
  */
@@ -60,7 +60,7 @@ export function effectiveRules(rules: readonly Rule[], charges: readonly Charge[
           {
             id: `${CHARGE_RULE_PREFIX}${c.id}`,
             pattern: c.bankPattern,
-            direction: 'debit' as const,
+            direction: 'any' as const,
             target: { kind: 'charge' as const, id: c.id },
           },
         ]

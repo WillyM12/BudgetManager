@@ -66,7 +66,7 @@ households/{hid}
   ├── housePayments/{id}             apport, mensualité ou travaux ; montant par membre ; source
   ├── bankConnections/{id}           compte joint : IBAN masqué, expiration du consentement (aucun jeton)
   ├── transactions/{bankTxId}        opération (écrite par le worker), classement manuel éventuel
-  └── rules/{id}                     motif, sens (débit, crédit, les deux), cible : catégorie, charge ou « ignorer »
+  └── rules/{id}                     motif, cible : catégorie, charge ou « ignorer » (débits et crédits)
 
 invitations/{code}                   foyer, créateur, prénom affiché, expiration (7 jours)
 bankSessions/{hid}                   session Enable Banking du foyer (worker uniquement)

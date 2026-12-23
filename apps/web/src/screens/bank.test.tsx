@@ -130,7 +130,7 @@ describe('classement des opérations', () => {
     expect(repository.data.get(HID)?.rules).toEqual([
       expect.objectContaining({
         pattern: 'SUPERMARCHE DU CENTRE',
-        direction: 'debit',
+        direction: 'any',
         target: { kind: 'category', id: 'cat-1' },
       }),
     ]);
@@ -182,7 +182,7 @@ describe('classement des opérations', () => {
     }
     renderApp({ repository, path: '/reglages', user: camille });
     const card = screen.getByRole('region', { name: 'Règles de classement' });
-    expect(within(card).getByText(/débits · 1 opération/)).toBeVisible();
+    expect(within(card).getByText(/débits seulement · 1 opération/)).toBeVisible();
     await userEvent.click(
       within(card).getByRole('button', { name: 'Supprimer la règle « PHARMACIE »' }),
     );

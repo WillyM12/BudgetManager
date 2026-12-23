@@ -181,16 +181,38 @@ describe('retour de la banque', () => {
     ).toContain('banque=refus');
     expect(s.docs.has('bankSessions/foyer')).toBe(false);
   });
+
+  it('refuse un compte autre que celui de l’IBAN configuré', async () => {
+    const s = await setup({ session }, { EB_ACCOUNT_IBAN: 'FR7600000000000000000000222' });
+    s.docs.set('bankStates/e', {
+      hid: 'foyer',
+      uid: 'uid-a',
+      createdAt: new Date(NOW).toISOString(),
+    });
+    expect((await s.call('/callback?state=e&code=c')).headers.get('location')).toContain(
+      'banque=autre-compte',
+    );
+    const t = await setup({ session: { ...session, accounts: [] } });
+    t.docs.set('bankStates/e', {
+      hid: 'foyer',
+      uid: 'uid-a',
+      createdAt: new Date(NOW).toISOString(),
+    });
+    expect((await t.call('/callback?state=e&code=c')).headers.get('location')).toContain(
+      'banque=aucun-compte',
+    );
+    expect(s.docs.has('bankSessions/foyer') || t.docs.has('bankSessions/foyer')).toBe(false);
+  });
 });
 
 describe('choix du compte joint', () => {
   const a = { uid: 'a', account_id: { iban: 'FR76 0000 0000 0000 0000 0000 111' } };
   const b = { uid: 'b', account_id: { iban: 'FR7600000000000000000000222' } };
-  it('prend le compte de l’IBAN configuré, ou le seul compte autorisé', () => {
+  it('prend le compte de l’IBAN configuré, sinon le premier compte autorisé', () => {
     expect(pickAccount([a, b], 'fr76 0000 0000 0000 0000 0000 222')).toBe(b);
     expect(pickAccount([a, b], 'FR7699')).toBeUndefined();
-    expect(pickAccount([a], undefined)).toBe(a);
-    expect(pickAccount([a, b], undefined)).toBeUndefined();
+    expect(pickAccount([a, b], undefined)).toBe(a);
+    expect(pickAccount([], undefined)).toBeUndefined();
   });
 });
 

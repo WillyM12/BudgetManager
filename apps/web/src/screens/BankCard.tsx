@@ -12,6 +12,10 @@ const RESULTS: Record<string, { text: string; ok: boolean }> = {
   invalide: { text: 'Cette demande n’est plus valable. Recommencez.', ok: false },
   expire: { text: 'La demande a expiré. Recommencez.', ok: false },
   'aucun-compte': { text: 'Aucun compte n’a été autorisé à la banque.', ok: false },
+  'autre-compte': {
+    text: 'Le compte joint ne fait pas partie des comptes autorisés à la banque : recommencez en le cochant.',
+    ok: false,
+  },
   erreur: { text: 'La banque n’a pas pu être reliée. Réessayez plus tard.', ok: false },
 };
 

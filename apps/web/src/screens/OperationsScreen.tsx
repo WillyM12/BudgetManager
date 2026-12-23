@@ -1,11 +1,17 @@
 import { formatEuro } from '@budget/core';
 import { useMemo, useState } from 'react';
+import {
+  isCounted,
+  targetLabel,
+  useClassified,
+  type ClassifiedTransaction,
+} from '../app/classification';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import { useMonth } from '../app/MonthContext';
 import { useRepository } from '../app/RepositoryContext';
 import { groupByDay } from '../app/operations';
-import { Link } from '../app/router';
+import { Link, useRouter } from '../app/router';
 import ui from '../app/ui.module.css';
 import { Hero } from '../app/Visuals';
 import styles from './Operations.module.css';
@@ -21,18 +27,38 @@ const moment = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle
 /** Montant signé, avec « + » pour un crédit. */
 const signed = (amount: number) => (amount > 0 ? `+${formatEuro(amount)}` : formatEuro(amount));
 
+/** Filtre « À classer », dans l'adresse pour survivre au retour depuis le classement. */
+const FILTER = 'a-classer';
+
 export function OperationsScreen() {
   const repository = useRepository();
   const { household, data } = useHousehold();
   const { month } = useMonth();
+  const { params, navigate } = useRouter();
+  const { items } = useClassified();
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const connection = data.bankConnections[0];
+  const onlyToClassify = params.get('filtre') === FILTER;
 
-  const days = useMemo(() => groupByDay(data.transactions, month), [data.transactions, month]);
-  const all = days.flatMap(([, list]) => list);
-  const income = all.filter((t) => t.amount > 0).reduce((sum, t) => sum + t.amount, 0);
-  const spent = all.filter((t) => t.amount < 0).reduce((sum, t) => sum - t.amount, 0);
+  const monthItems = useMemo(() => groupByDay(items, month), [items, month]);
+  const all = monthItems.flatMap(([, list]) => list);
+  const counted = all.filter(isCounted);
+  const income = counted
+    .filter((i) => i.transaction.amount > 0)
+    .reduce((sum, i) => sum + i.transaction.amount, 0);
+  const spent = counted
+    .filter((i) => i.transaction.amount < 0)
+    .reduce((sum, i) => sum - i.transaction.amount, 0);
+  const toClassify = all.filter((i) => i.classification.status === 'unclassified').length;
+  const days = onlyToClassify
+    ? monthItems
+        .map(([day, list]): [string, ClassifiedTransaction[]] => [
+          day,
+          list.filter((i) => i.classification.status === 'unclassified'),
+        ])
+        .filter(([, list]) => list.length > 0)
+    : monthItems;
 
   async function refresh() {
     if (!repository.bank) return;
@@ -65,8 +91,8 @@ export function OperationsScreen() {
       <Hero label="Dépenses du mois" value={formatEuro(spent)} labelledBy="depenses">
         <span>Entrées : {formatEuro(income)}</span>
         <span>
-          {' '}
-          · {all.length} opération{all.length > 1 ? 's' : ''}
+          {' · '}
+          {all.length} opération{all.length > 1 ? 's' : ''}
         </span>
       </Hero>
 
@@ -101,9 +127,34 @@ export function OperationsScreen() {
         </p>
       )}
 
+      <div className={ui.segmented} role="group" aria-label="Filtre">
+        <button
+          type="button"
+          className={ui.segment}
+          aria-pressed={!onlyToClassify}
+          onClick={() => {
+            navigate('/operations', { replace: true });
+          }}
+        >
+          Toutes
+        </button>
+        <button
+          type="button"
+          className={ui.segment}
+          aria-pressed={onlyToClassify}
+          onClick={() => {
+            navigate(`/operations?filtre=${FILTER}`, { replace: true });
+          }}
+        >
+          À classer ({toClassify})
+        </button>
+      </div>
+
       {days.length === 0 ? (
         <section className={ui.card}>
-          <p className={ui.sub}>Aucune opération ce mois-ci.</p>
+          <p className={ui.sub}>
+            {onlyToClassify ? 'Tout est classé ce mois-ci.' : 'Aucune opération ce mois-ci.'}
+          </p>
         </section>
       ) : (
         days.map(([date, list]) => (
@@ -112,12 +163,31 @@ export function OperationsScreen() {
               {dayTitle.format(new Date(`${date}T00:00:00Z`))}
             </h2>
             <ul className={styles.list}>
-              {list.map((t) => (
-                <li key={t.id} className={styles.item}>
-                  <span className={styles.text}>{t.label || 'Opération sans libellé'}</span>
-                  <span className={t.amount > 0 ? styles.credit : styles.debit}>
-                    {signed(t.amount)}
-                  </span>
+              {list.map(({ transaction: t, classification: c }) => (
+                <li key={t.id}>
+                  <Link to={`/operations/${t.id}`} className={styles.item}>
+                    <span className={styles.text}>
+                      <span>{t.label || 'Opération sans libellé'}</span>
+                      {c.status === 'unclassified' ? (
+                        <span className={`${styles.tag} ${styles.todo}`}>À classer</span>
+                      ) : (
+                        <span
+                          className={`${styles.tag} ${c.target.kind === 'ignore' ? styles.ignored : ''}`}
+                        >
+                          {targetLabel(c.target, data.categories, data.charges)}
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className={`${t.amount > 0 ? styles.credit : styles.debit} ${
+                        c.status !== 'unclassified' && c.target.kind === 'ignore'
+                          ? styles.muted
+                          : ''
+                      }`}
+                    >
+                      {signed(t.amount)}
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>

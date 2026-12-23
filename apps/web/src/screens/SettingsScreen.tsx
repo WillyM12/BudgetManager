@@ -23,6 +23,7 @@ import ui from '../app/ui.module.css';
 import type { Invitation } from '../data/model';
 import { AppVersion } from './AppVersion';
 import { BankCard } from './BankCard';
+import { RulesCard } from './RulesCard';
 
 const percentInput = (fraction: number | undefined) =>
   fraction === undefined ? '' : toInputValue(fraction * 100);
@@ -43,6 +44,7 @@ export function SettingsScreen({ uid }: { uid: string }) {
         <MemberSettingsForm key={m.id} member={m} />
       ))}
       <CategoriesCard />
+      <RulesCard />
       {me && <ProfileForm uid={uid} member={me} />}
       <section className={ui.card} aria-labelledby="application">
         <h2 id="application" className={ui.label}>

@@ -7,6 +7,7 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   onSnapshot,
@@ -39,7 +40,10 @@ import {
   memberSettingsFromDoc,
   memberSettingsToDoc,
   readAll,
+  ruleFromDoc,
+  ruleToDoc,
   SCHEMA_VERSION,
+  targetToDoc,
   type DocData,
 } from '@budget/core';
 import { householdFromDoc, pickHousehold } from './converters';
@@ -162,6 +166,7 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
         listen('housePayments', housePaymentFromDoc),
         listen('transactions', bankTransactionFromDoc),
         listen('bankConnections', (_, d) => bankConnectionFromDoc(d)),
+        listen('rules', ruleFromDoc),
       ];
       return () => {
         stops.forEach((stop) => {
@@ -274,6 +279,20 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
 
     deleteHousePayment(hid, paymentId) {
       return deleteDoc(doc(sub(hid, COLLECTIONS.housePayments), paymentId));
+    },
+
+    saveRule(hid, rule) {
+      return setDoc(doc(sub(hid, COLLECTIONS.rules), rule.id), ruleToDoc(rule));
+    },
+
+    deleteRule(hid, ruleId) {
+      return deleteDoc(doc(sub(hid, COLLECTIONS.rules), ruleId));
+    },
+
+    classifyTransaction(hid, transactionId, target) {
+      return updateDoc(doc(sub(hid, COLLECTIONS.transactions), transactionId), {
+        manual: target ? targetToDoc(target) : deleteField(),
+      });
     },
 
     newId() {

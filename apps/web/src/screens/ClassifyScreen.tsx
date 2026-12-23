@@ -1,0 +1,255 @@
+import {
+  classify,
+  effectiveRules,
+  formatEuro,
+  matches,
+  normalize,
+  suggestPattern,
+  suggestTarget,
+  type ClassTarget,
+  type Direction,
+  type Rule,
+} from '@budget/core';
+import { useMemo, useState, type SyntheticEvent } from 'react';
+import { Choice } from '../app/Choice';
+import { targetLabel, useClassified } from '../app/classification';
+import { useHousehold } from '../app/HouseholdContext';
+import { Layout } from '../app/Layout';
+import { useRepository } from '../app/RepositoryContext';
+import { Link, useRouter } from '../app/router';
+import { TextField } from '../app/TextField';
+import ui from '../app/ui.module.css';
+
+type Kind = ClassTarget['kind'];
+
+const KINDS: { value: Kind; label: string }[] = [
+  { value: 'category', label: 'Catégorie' },
+  { value: 'charge', label: 'Charge' },
+  { value: 'ignore', label: 'Ignorer' },
+];
+
+const DIRECTIONS: { value: Direction; label: string }[] = [
+  { value: 'debit', label: 'Débits' },
+  { value: 'credit', label: 'Crédits' },
+  { value: 'any', label: 'Les deux' },
+];
+
+const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeZone: 'UTC' });
+
+/** Classement d'une opération, avec création de règle (spec §5.4). */
+export function ClassifyScreen({ transactionId }: { transactionId: string }) {
+  const repository = useRepository();
+  const { household, data } = useHousehold();
+  const { params, navigate } = useRouter();
+  const { items } = useClassified();
+  const item = items.find((i) => i.transaction.id === transactionId);
+  const back = `/operations${params.get('filtre') ? `?filtre=${params.get('filtre') ?? ''}` : ''}`;
+
+  const categories = data.categories
+    .filter((c) => !c.archived)
+    .toSorted((a, b) => a.order - b.order);
+  const charges = data.charges.toSorted((a, b) => a.label.localeCompare(b.label, 'fr'));
+
+  const initial: ClassTarget | undefined = item
+    ? item.classification.status === 'unclassified'
+      ? suggestTarget(item.transaction, data.transactions)
+      : item.classification.target
+    : undefined;
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? 'category');
+  const [targetId, setTargetId] = useState(initial && initial.kind !== 'ignore' ? initial.id : '');
+  const [makeRule, setMakeRule] = useState(item?.classification.status === 'unclassified');
+  const [pattern, setPattern] = useState(() => suggestPattern(item?.transaction.label ?? ''));
+  const [direction, setDirection] = useState<Direction>(
+    (item?.transaction.amount ?? 0) < 0 ? 'debit' : 'credit',
+  );
+  const [error, setError] = useState('');
+
+  const draft: Rule = useMemo(
+    () => ({
+      id: 'brouillon',
+      pattern,
+      direction,
+      target: kind === 'ignore' ? { kind } : { kind, id: targetId },
+    }),
+    [pattern, direction, kind, targetId],
+  );
+  const matching = useMemo(
+    () => (normalize(pattern) ? data.transactions.filter((t) => matches(draft, t)).length : 0),
+    [data.transactions, draft, pattern],
+  );
+
+  if (!item) {
+    return (
+      <Layout title="Opération" back={back}>
+        <section className={ui.card}>
+          <p>Cette opération n’existe plus.</p>
+          <Link to={back} className={ui.secondary}>
+            Retour aux opérations
+          </Link>
+        </section>
+      </Layout>
+    );
+  }
+
+  const { transaction, classification } = item;
+  const target = draft.target;
+
+  function handleSubmit(event: SyntheticEvent) {
+    event.preventDefault();
+    if (target.kind !== 'ignore' && !target.id) {
+      setError(kind === 'charge' ? 'Choisissez une charge.' : 'Choisissez une catégorie.');
+      return;
+    }
+    if (makeRule && !normalize(pattern)) {
+      setError('Indiquez le texte que le libellé doit contenir.');
+      return;
+    }
+    const hid = household.id;
+    let manual: ClassTarget | null = target;
+    if (makeRule) {
+      const rule: Rule = { ...draft, id: repository.newId(), pattern: pattern.trim() };
+      repository.saveRule(hid, rule).catch(console.error);
+      // La règle suffit si c'est elle qui classe cette opération ; sinon, classement manuel.
+      const result = classify(
+        {
+          id: transaction.id,
+          date: transaction.date,
+          label: transaction.label,
+          amount: transaction.amount,
+          currency: transaction.currency,
+        },
+        effectiveRules([...data.rules, rule], data.charges),
+      );
+      if (result.status === 'rule' && result.ruleId === rule.id) manual = null;
+    }
+    if (manual !== null || transaction.manual) {
+      repository.classifyTransaction(hid, transaction.id, manual).catch(console.error);
+    }
+    navigate(back);
+  }
+
+  function unclassify() {
+    repository.classifyTransaction(household.id, transaction.id, null).catch(console.error);
+    navigate(back);
+  }
+
+  const ruleName =
+    classification.status === 'rule'
+      ? (data.rules.find((r) => r.id === classification.ruleId)?.pattern ??
+        data.charges.find((c) => `charge:${c.id}` === classification.ruleId)?.bankPattern)
+      : undefined;
+
+  return (
+    <Layout title="Classer l’opération" back={back}>
+      <section className={ui.card} aria-labelledby="operation">
+        <h2 id="operation" className={ui.label}>
+          {day.format(new Date(`${transaction.date}T00:00:00Z`))}
+        </h2>
+        <p style={{ margin: 0, overflowWrap: 'anywhere' }}>
+          {transaction.label || 'Opération sans libellé'}
+        </p>
+        <p className={ui.big} style={{ margin: 0 }}>
+          {transaction.amount > 0 ? '+' : ''}
+          {formatEuro(transaction.amount)}
+        </p>
+        <p className={ui.sub}>
+          {classification.status === 'unclassified'
+            ? 'À classer.'
+            : classification.status === 'manual'
+              ? `Classée à la main : ${targetLabel(classification.target, data.categories, data.charges)}.`
+              : `Classée par la règle « ${ruleName ?? ''} » : ${targetLabel(classification.target, data.categories, data.charges)}.`}
+        </p>
+      </section>
+
+      <form className={ui.card} onSubmit={handleSubmit} aria-labelledby="classement" noValidate>
+        <h2 id="classement" className={ui.label}>
+          Classement
+        </h2>
+        <Choice
+          legend="Destination"
+          options={KINDS}
+          value={kind}
+          onChange={(value) => {
+            setKind(value);
+            setTargetId('');
+            setError('');
+          }}
+          {...(kind === 'ignore'
+            ? { hint: 'Pour un mouvement interne : il ne compte ni en dépense ni en entrée.' }
+            : {})}
+        />
+        {kind !== 'ignore' && (
+          <div className={ui.fieldset}>
+            <span
+              id="cible"
+              className={ui.label}
+              style={{ textTransform: 'none', letterSpacing: 0, fontSize: 13 }}
+            >
+              {kind === 'category' ? 'Catégorie' : 'Charge'}
+            </span>
+            <div className={ui.chips} role="radiogroup" aria-labelledby="cible">
+              {(kind === 'category'
+                ? categories.map((c) => ({ id: c.id, label: c.name }))
+                : charges.map((c) => ({ id: c.id, label: c.label }))
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={option.id === targetId}
+                  className={ui.chip}
+                  onClick={() => {
+                    setTargetId(option.id);
+                    setError('');
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 600 }}>
+          <input
+            type="checkbox"
+            checked={makeRule}
+            onChange={(e) => {
+              setMakeRule(e.target.checked);
+            }}
+          />
+          Créer une règle pour les opérations semblables
+        </label>
+        {makeRule && (
+          <>
+            <TextField
+              label="Le libellé contient"
+              value={pattern}
+              onChange={setPattern}
+              autoCapitalize="characters"
+            />
+            <Choice legend="Sens" options={DIRECTIONS} value={direction} onChange={setDirection} />
+            <p className={ui.sub}>
+              {matching} opération{matching > 1 ? 's' : ''} correspond{matching > 1 ? 'ent' : ''} à
+              cette règle, passées comme futures.
+            </p>
+          </>
+        )}
+
+        {error && (
+          <p role="alert" className={ui.error}>
+            {error}
+          </p>
+        )}
+        <button type="submit" className={ui.primary}>
+          Classer
+        </button>
+        {classification.status === 'manual' && (
+          <button type="button" className={ui.secondary} onClick={unclassify}>
+            Retirer le classement manuel
+          </button>
+        )}
+      </form>
+    </Layout>
+  );
+}

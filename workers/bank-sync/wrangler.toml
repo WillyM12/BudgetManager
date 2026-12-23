@@ -9,3 +9,8 @@ workers_dev = true
 # 7 h, 12 h, 17 h et 21 h, heure de Paris en hiver (UTC+1).
 [triggers]
 crons = ["0 6,11,16,20 * * *"]
+
+# Journaux conservés dans le tableau de bord Cloudflare (offre gratuite).
+[observability.logs]
+enabled = true
+invocation_logs = true

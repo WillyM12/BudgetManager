@@ -23,7 +23,7 @@ const tx = (over: Partial<EbTransaction> = {}): EbTransaction => ({
   ...over,
 });
 
-async function setup(bank: FakeBank = {}) {
+async function setup(bank: FakeBank = {}, overrides: Partial<Env> = {}) {
   const firebase = await rsaKeys();
   const eb = await rsaKeys();
   const sa = await rsaKeys();
@@ -36,6 +36,7 @@ async function setup(bank: FakeBank = {}) {
     FIREBASE_PROJECT_ID: PROJECT,
     FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'sync@example', private_key: sa.pem }),
     APP_URL: `${APP}/`,
+    ...overrides,
   };
   const deps = createDeps(env, server.fetchFn, () => NOW);
   server.docs.set('households/foyer', { members: ['uid-a', 'uid-b'] });
@@ -97,6 +98,18 @@ describe('connexion du compte joint', () => {
     });
     expect((await s.call('/inconnu')).status).toBe(404);
     expect((await s.call('/connect', { method: 'OPTIONS' })).status).toBe(204);
+  });
+});
+
+describe('erreurs', () => {
+  it('donnent leur cause à l’appli, sans secret', async () => {
+    const s = await setup({}, { EB_ASPSP_NAME: 'Banque Inconnue' });
+    const response = await s.call('/connect', post(await s.token()));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({
+      error:
+        'Erreur du service bancaire : Banque introuvable chez Enable Banking : Banque Inconnue (FR)',
+    });
   });
 });
 
@@ -240,7 +253,11 @@ describe('synchronisation', () => {
 
   it('signale une autorisation expirée ou retirée', async () => {
     const s = await connected({ error: { status: 401, body: '{"error":"EXPIRED_SESSION"}' } });
-    expect((await s.call('/sync', post(await s.token()))).status).toBe(502);
+    const response = await s.call('/sync', post(await s.token()));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({
+      error: 'Erreur du service bancaire : Enable Banking : erreur 401 {"error":"EXPIRED_SESSION"}',
+    });
     expect(s.docs.get('households/foyer/bankConnections/joint')).toMatchObject({
       status: 'expired',
     });

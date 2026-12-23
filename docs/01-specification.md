@@ -159,7 +159,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
   * par suggestion ;
   * ou placée dans **« À classer »**.
 * Classement manuel en un geste, avec proposition de créer une règle. « Ignorer » sert aux mouvements internes.
-* Rapprochement automatique des virements attendus de chacun et de l'échéance du prêt. Un virement est reconnu à un mot de son libellé, propre à chaque membre ; fait à partir du 20, il compte pour le budget du mois suivant.
+* Rapprochement automatique des virements attendus de chacun et de l'échéance du prêt. Un virement est reconnu à un mot de son libellé, propre à chaque membre ; fait à partir du 20, il compte pour le budget du mois suivant. Seul le plus gros virement de chacun par mois compte d'office ; les autres sont à classer. Les prélèvements du prêt, reconnus à leurs libellés, donnent la mensualité du budget suivant.
 * Le **bilan mensuel** compare, par catégorie, ce qui a été dépensé au budget prévu.
 * **Fin de mois** :
   * le solde du compte joint est **historisé uniquement**, sans report ni redistribution automatique ;

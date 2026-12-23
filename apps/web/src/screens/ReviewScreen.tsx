@@ -1,4 +1,5 @@
-import { formatEuro } from '@budget/core';
+import { formatEuro, formatMonth } from '@budget/core';
+import { useMonthBudget } from '../app/budget';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import { useMonth } from '../app/MonthContext';
@@ -15,6 +16,11 @@ export function ReviewScreen() {
   const { month } = useMonth();
   const { data } = useHousehold();
   const review = useMonthReview(month);
+  const budget = useMonthBudget(month);
+  const loanFromBank =
+    budget.status === 'ready' && budget.assembly.loanSource.kind === 'bank'
+      ? budget.assembly.loanSource.month
+      : undefined;
 
   return (
     <Layout title="Bilan du mois" kicker="Compte joint" back="/" withMonth>
@@ -38,6 +44,39 @@ export function ReviewScreen() {
           <ReviewLines lines={review.lines} />
         )}
       </section>
+
+      {review.loan && (
+        <section
+          className={`${ui.card} ${review.loan.status === 'over' ? styles.over : ''}`}
+          aria-labelledby="pret"
+        >
+          <div className={styles.head}>
+            <h2 id="pret" className={ui.label} style={{ margin: 0 }}>
+              Prêt immobilier
+            </h2>
+            <span className={styles.figures}>
+              {formatEuro(review.loan.paid)} <span>/ {formatEuro(review.loan.planned)}</span>
+            </span>
+          </div>
+          <div className={styles.foot}>
+            <p className={styles.status} style={{ margin: 0 }}>
+              {review.loan.paid === 0
+                ? 'Pas encore prélevé'
+                : review.loan.status === 'over'
+                  ? `Prélevé ${formatEuro(review.loan.paid - review.loan.planned)} de plus que prévu`
+                  : review.loan.paid < review.loan.planned
+                    ? `Reste ${formatEuro(review.loan.planned - review.loan.paid)} à prélever`
+                    : 'Mensualité prélevée'}
+            </p>
+            <span className={styles.badge}>{review.loan.status === 'over' ? 'Dépassé' : 'OK'}</span>
+          </div>
+          {loanFromBank && (
+            <p className={ui.sub} style={{ margin: 0 }}>
+              Mensualité prévue : les prélèvements de {formatMonth(loanFromBank)}.
+            </p>
+          )}
+        </section>
+      )}
 
       {review.yearly.length > 0 && (
         <section className={ui.card} aria-labelledby="annuelles">

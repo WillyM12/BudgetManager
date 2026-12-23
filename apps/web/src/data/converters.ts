@@ -21,7 +21,10 @@ export function householdFromDoc(id: string, data: DocData): Household {
   const dismissedAlerts = Array.isArray(data.dismissedAlerts)
     ? data.dismissedAlerts.filter((k): k is string => typeof k === 'string')
     : [];
-  return { id, members, profiles, dismissedAlerts };
+  const loanPatterns = Array.isArray(data.loanPatterns)
+    ? data.loanPatterns.filter((k): k is string => typeof k === 'string' && k.trim() !== '')
+    : [];
+  return { id, members, profiles, dismissedAlerts, loanPatterns };
 }
 
 /**

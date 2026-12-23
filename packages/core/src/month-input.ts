@@ -4,7 +4,7 @@
  */
 import type { MemberMonthInput, MonthInput } from './budget.ts';
 import type { Charge, Dated, HouseholdSettings, Income, MemberSettings } from './model.ts';
-import { salaryMonthOfBudget, type MonthKey } from './month.ts';
+import { addMonths, salaryMonthOfBudget, type MonthKey } from './month.ts';
 import { mapPair, type Pair } from './pair.ts';
 import { chargeAmountAt, chargeSpan, valueAt } from './versions.ts';
 
@@ -17,7 +17,16 @@ export interface MonthData {
   readonly memberSettings: readonly Dated<MemberSettings>[];
   readonly charges: readonly Charge[];
   readonly incomes: readonly Income[];
+  /**
+   * Prélèvements du prêt immobilier par mois, d'après le compte joint : ceux
+   * de M−1 fixent la mensualité de M, à la place de celle des paramètres.
+   */
+  readonly loanDebits?: ReadonlyMap<MonthKey, number>;
 }
+
+/** Origine de la mensualité : les paramètres du foyer, ou les prélèvements d'un mois. */
+export type LoanSource =
+  { readonly kind: 'settings' } | { readonly kind: 'bank'; readonly month: MonthKey };
 
 /**
  * Origine du revenu d'un membre : saisi pour le mois, repris du dernier mois
@@ -48,6 +57,7 @@ export type MonthAssembly =
       readonly incomes: Pair<IncomeSource>;
       readonly charges: readonly ActiveCharge[];
       readonly events: readonly ChargeEvent[];
+      readonly loanSource: LoanSource;
     }
   | {
       /** Paramètres absents pour ce mois : le calcul est impossible. */
@@ -88,6 +98,11 @@ export function assembleMonth(data: MonthData): MonthAssembly {
     incomeFor(data.incomes, memberId, salaryMonthOfBudget(month)),
   );
 
+  const previous = addMonths(month, -1);
+  const debited = data.loanDebits?.get(previous);
+  const loanSource: LoanSource =
+    debited === undefined ? { kind: 'settings' } : { kind: 'bank', month: previous };
+
   const members = mapPair(memberIds, (memberId, i): MemberMonthInput => {
     const source = incomes[i];
     const income = source.kind === 'missing' ? undefined : source.income;
@@ -110,7 +125,7 @@ export function assembleMonth(data: MonthData): MonthAssembly {
       household: {
         householdTaxRate: household.householdTaxRate,
         ...(household.taxMode ? { taxMode: household.taxMode } : {}),
-        loanPayment: household.loanPayment,
+        loanPayment: debited ?? household.loanPayment,
         commonSavings: household.commonSavings,
         commonCharges: sum((c) => c.owner === 'common'),
       },
@@ -118,6 +133,7 @@ export function assembleMonth(data: MonthData): MonthAssembly {
     incomes,
     charges,
     events: chargeEvents(data.charges, month),
+    loanSource,
   };
 }
 

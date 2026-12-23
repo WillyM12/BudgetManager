@@ -82,6 +82,7 @@ export class MemoryRepository implements Repository {
       members: [uid],
       profiles: { [uid]: { firstName } },
       dismissedAlerts: [],
+      loanPatterns: [],
     });
     const categories: Category[] = INITIAL_CATEGORIES.map((name, order) => ({
       id: `cat-${String(order)}`,
@@ -102,6 +103,15 @@ export class MemoryRepository implements Repository {
         ...household,
         dismissedAlerts: dismissed ? [...others, ...keys] : others,
       });
+    }
+    this.notify();
+    return Promise.resolve();
+  }
+
+  saveLoanPatterns(hid: string, patterns: readonly string[]) {
+    const household = this.households.get(hid);
+    if (household) {
+      this.households.set(hid, { ...household, loanPatterns: [...patterns] });
     }
     this.notify();
     return Promise.resolve();
@@ -251,6 +261,7 @@ export function referenceHousehold(): MemoryRepository {
     members: [UID_A, UID_B],
     profiles: { [UID_A]: { firstName: 'Camille' }, [UID_B]: { firstName: 'Dominique' } },
     dismissedAlerts: [],
+    loanPatterns: [],
   });
   const common = (
     id: string,

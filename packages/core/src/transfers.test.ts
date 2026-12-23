@@ -10,7 +10,7 @@ import {
   type Rule,
 } from './classify.ts';
 import { monthReview } from './review.ts';
-import { memberTransfers } from './transfers.ts';
+import { keepLargestTransfers, loanDebits, memberTransfers } from './transfers.ts';
 
 const A = 'uid-membre-a';
 const B = 'uid-membre-b';
@@ -153,5 +153,102 @@ describe('rapprochement des virements du mois', () => {
       items: [item(tx('a', '2026-12-03', 'VIR CAMILLE', 1980), auto(A))],
     });
     expect(review).toMatchObject({ lines: [], ignored: 0, toClassify: { count: 0, spent: 0 } });
+  });
+});
+
+describe('virement principal du mois', () => {
+  const auto = (memberId: string): Classification => ({
+    status: 'rule',
+    ruleId: `virement:${memberId}`,
+    target: { kind: 'transfer', memberId },
+  });
+  const entry = (t: BankTransaction, classification: Classification) => ({
+    transaction: t,
+    classification,
+  });
+
+  it('ne garde que le plus gros virement reconnu de chacun par mois de budget', () => {
+    const monthly = entry(tx('a1', '2026-12-02', 'VIR CAMILLE', 1747), auto(A));
+    const refund = entry(tx('a2', '2026-12-06', 'VIR CAMILLE', 54), auto(A));
+    const before = entry(tx('a3', '2026-12-09', 'VIR CAMILLE', 27), auto(A));
+    // Pour janvier : un autre mois de budget, gardé.
+    const january = entry(tx('a4', '2026-12-27', 'VIR CAMILLE', 30), auto(A));
+    const other = entry(tx('b1', '2026-12-03', 'VIR DOMINIQUE', 20), auto(B));
+    const manual = entry(tx('a5', '2026-12-10', 'VIR CAMILLE', 10), {
+      status: 'manual',
+      target: { kind: 'transfer', memberId: A },
+    });
+    const purchase = entry(tx('c', '2026-12-04', 'CB SUPERMARCHE', -40), {
+      status: 'unclassified',
+    });
+
+    const kept = keepLargestTransfers([refund, monthly, before, january, other, manual, purchase]);
+    expect(kept.map((i) => i.classification.status)).toEqual([
+      'unclassified',
+      'rule',
+      'unclassified',
+      'rule',
+      'rule',
+      'manual',
+      'unclassified',
+    ]);
+    expect(kept[1]).toBe(monthly);
+  });
+});
+
+describe('prélèvements du prêt immobilier', () => {
+  const LOANS = ['ECH PRET 03', 'ECH PRET 02'];
+
+  it('sont reconnus avant les règles du foyer, en débit seulement', () => {
+    const rules = effectiveRules(
+      [{ id: 'r1', pattern: 'ECH PRET', direction: 'any', target: { kind: 'ignore' } }],
+      [],
+      [],
+      LOANS,
+    );
+    expect(classify(tx('p', '2026-12-05', 'ECH PRET 03 CAP', -1185.7), rules)).toEqual({
+      status: 'rule',
+      ruleId: 'pret:0',
+      target: { kind: 'loan' },
+    });
+    expect(classify(tx('q', '2026-12-05', 'ECH PRET 03 REGUL', 10), rules)).toMatchObject({
+      ruleId: 'r1',
+    });
+  });
+
+  it('s’enregistrent à la main', () => {
+    expect(manualToDoc({ kind: 'loan' })).toEqual({ kind: 'loan' });
+    expect(manualFromDoc({ kind: 'loan' })).toEqual({ kind: 'loan' });
+  });
+
+  it('s’additionnent par mois, et ont leur ligne dans le bilan', () => {
+    const loan: Classification = { status: 'rule', ruleId: 'pret:0', target: { kind: 'loan' } };
+    const items = [
+      { transaction: tx('p1', '2026-11-06', 'ECH PRET 03', -1185.7), classification: loan },
+      { transaction: tx('p2', '2026-11-06', 'ECH PRET 02', -258.13), classification: loan },
+      { transaction: tx('p3', '2026-12-05', 'ECH PRET 03', -1185.7), classification: loan },
+      {
+        transaction: tx('c', '2026-12-04', 'CB SUPERMARCHE', -40),
+        classification: { status: 'unclassified' } as Classification,
+      },
+    ];
+    expect(loanDebits(items)).toEqual(
+      new Map([
+        ['2026-11', 1443.83],
+        ['2026-12', 1185.7],
+      ]),
+    );
+
+    const review = (month: '2026-11' | '2026-12' | '2027-01', loanPayment?: number) =>
+      monthReview({
+        month,
+        categories: [],
+        charges: [],
+        items,
+        ...(loanPayment === undefined ? {} : { loanPayment }),
+      }).loan;
+    expect(review('2026-12', 1443.83)).toEqual({ planned: 1443.83, paid: 1185.7, status: 'ok' });
+    expect(review('2026-11', 1400)).toEqual({ planned: 1400, paid: 1443.83, status: 'over' });
+    expect(review('2027-01')).toBeNull();
   });
 });

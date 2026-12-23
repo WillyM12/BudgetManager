@@ -5,20 +5,26 @@ describe('foyer', () => {
     expect(
       householdFromDoc('f', {
         members: ['a', 'b', 3],
-        profiles: { a: { firstName: 'Camille' } },
+        profiles: { a: { firstName: 'Camille', transferPattern: 'CAMILLE BUDGET' } },
         dismissedAlerts: ['starts:x:2026-12', 4],
+        loanPatterns: ['ECH PRET 03', ' ', 7],
       }),
     ).toEqual({
       id: 'f',
       members: ['a', 'b'],
-      profiles: { a: { firstName: 'Camille' }, b: { firstName: '' } },
+      profiles: {
+        a: { firstName: 'Camille', transferPattern: 'CAMILLE BUDGET' },
+        b: { firstName: '' },
+      },
       dismissedAlerts: ['starts:x:2026-12'],
+      loanPatterns: ['ECH PRET 03'],
     });
     expect(householdFromDoc('f', {})).toEqual({
       id: 'f',
       members: [],
       profiles: {},
       dismissedAlerts: [],
+      loanPatterns: [],
     });
   });
 });

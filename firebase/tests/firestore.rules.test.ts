@@ -171,6 +171,9 @@ describe('opérations bancaires', () => {
       }),
     );
     await assertFails(updateDoc(tx(W), { manual: { kind: 'split', parts: [part, part], x: 1 } }));
+    // Prélèvement du prêt immobilier.
+    await assertSucceeds(updateDoc(tx(W), { manual: { kind: 'loan' } }));
+    await assertFails(updateDoc(tx(W), { manual: { kind: 'loan', id: 'x' } }));
     // Virement d'un membre, avec ou sans mois de budget.
     await assertSucceeds(
       updateDoc(tx(W), { manual: { kind: 'transfer', memberId: 'uid-membre-a' } }),

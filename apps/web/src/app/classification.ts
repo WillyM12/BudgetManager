@@ -4,6 +4,7 @@ import {
   formatMonth,
   classify,
   effectiveRules,
+  keepLargestTransfers,
   transferMonth,
   type AppliedRule,
   type BankTransaction,
@@ -40,11 +41,18 @@ export function useClassified(): {
 } {
   const { household, data } = useHousehold();
   return useMemo(() => {
-    const rules = effectiveRules(data.rules, data.charges, transferPatterns(household));
-    const items = data.transactions.map((transaction) => ({
-      transaction,
-      classification: classify(transaction, rules),
-    }));
+    const rules = effectiveRules(
+      data.rules,
+      data.charges,
+      transferPatterns(household),
+      household.loanPatterns,
+    );
+    const items = keepLargestTransfers(
+      data.transactions.map((transaction) => ({
+        transaction,
+        classification: classify(transaction, rules),
+      })),
+    );
     const toClassify = items.filter((i) => i.classification.status === 'unclassified').length;
     return { rules, items, toClassify };
   }, [household, data.rules, data.charges, data.transactions]);
@@ -59,6 +67,7 @@ export function useTargetLabel(): (target: ManualTarget, date?: string) => strin
   return useCallback(
     function label(target: ManualTarget, date?: string): string {
       if (target.kind === 'ignore') return 'Ignorée';
+      if (target.kind === 'loan') return 'Prêt immobilier';
       if (target.kind === 'split') {
         return target.parts.map((p) => `${label(p.target)} ${formatEuro(p.amount)}`).join(' · ');
       }

@@ -83,6 +83,23 @@ const data: MonthData = {
 };
 
 describe('assembleMonth', () => {
+  it('prend la mensualité dans les prélèvements du prêt du mois précédent', () => {
+    const loanDebits = new Map([
+      ['2026-11', 1443.83],
+      ['2026-12', 1450],
+    ] as const);
+    const fromBank = assembleMonth({ ...data, loanDebits });
+    if (fromBank.status !== 'ready') throw new Error('mois incomplet');
+    expect(fromBank.input.household.loanPayment).toBe(1443.83);
+    expect(fromBank.loanSource).toEqual({ kind: 'bank', month: '2026-11' });
+
+    // Sans prélèvement en M−1 : la mensualité des paramètres.
+    const fromSettings = assembleMonth({ ...data, month: '2026-11', loanDebits });
+    if (fromSettings.status !== 'ready') throw new Error('mois incomplet');
+    expect(fromSettings.input.household.loanPayment).toBe(1400);
+    expect(fromSettings.loanSource).toEqual({ kind: 'settings' });
+  });
+
   it('retrouve le cas de référence à partir des données saisies', () => {
     const assembly = assembleMonth(data);
     if (assembly.status !== 'ready') throw new Error('mois incomplet');

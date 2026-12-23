@@ -13,6 +13,7 @@ import {
 } from '@budget/core';
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import { Choice } from '../app/Choice';
+import { useLoanDebits } from '../app/budget';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
@@ -55,11 +56,12 @@ const CENT = 0.005;
 function useLedger(): HouseLedger | null {
   const { household, data } = useHousehold();
   const { currentMonth } = useMonth();
+  const loanDebits = useLoanDebits();
   return useMemo(() => {
     const [a, b] = household.members;
     if (!a || !b) return null;
-    return houseLedger({ memberIds: [a, b], ...data }, currentMonth);
-  }, [household.members, data, currentMonth]);
+    return houseLedger({ memberIds: [a, b], ...data, loanDebits }, currentMonth);
+  }, [household.members, data, currentMonth, loanDebits]);
 }
 
 /** « Dominique doit cette somme à Camille » selon le signe du solde. */

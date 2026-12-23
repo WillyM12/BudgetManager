@@ -8,6 +8,7 @@
  *   compte dans sa catégorie ; un crédit (remboursement) réduit la dépense.
  *   Les opérations et parts ignorées ne comptent pas.
  * - Les virements des membres financent le budget : ils restent hors bilan.
+ * - Le prêt immobilier a sa propre ligne : mensualité prévue face aux prélèvements.
  * - Les charges annuelles sont lissées dans le budget mais prélevées en une
  *   fois : elles sont suivies à part, pour ne pas faire « dépasser » leur
  *   catégorie le mois du prélèvement.
@@ -28,6 +29,15 @@ export interface ReviewInput {
     readonly transaction: BankTransaction;
     readonly classification: Classification;
   }[];
+  /** Mensualité du prêt immobilier prévue pour le mois. */
+  readonly loanPayment?: number;
+}
+
+/** Prêt immobilier du mois : mensualité prévue face aux prélèvements. */
+export interface LoanReview {
+  readonly planned: number;
+  readonly paid: number;
+  readonly status: 'ok' | 'over';
 }
 
 /**
@@ -67,6 +77,8 @@ export interface MonthReview {
   readonly toClassify: { readonly count: number; readonly spent: number };
   /** Montant écarté du bilan (opérations et parts ignorées), en valeur absolue. */
   readonly ignored: number;
+  /** Absent sans mensualité prévue ni prélèvement. */
+  readonly loan: LoanReview | null;
 }
 
 const cents = (amount: number) => Math.round(amount * 100);
@@ -79,7 +91,13 @@ function statusOf(planned: number, spent: number): ReviewStatus {
   return planned > 0 && spent >= planned * REVIEW_WARNING_RATIO ? 'warning' : 'ok';
 }
 
-export function monthReview({ month, categories, charges, items }: ReviewInput): MonthReview {
+export function monthReview({
+  month,
+  categories,
+  charges,
+  items,
+  loanPayment = 0,
+}: ReviewInput): MonthReview {
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const chargeById = new Map(charges.map((c) => [c.id, c]));
   // Montants en centimes, par catégorie (clé '' : destination disparue).
@@ -97,6 +115,7 @@ export function monthReview({ month, categories, charges, items }: ReviewInput):
   }
 
   let ignored = 0;
+  let loanPaid = 0;
   let toClassifyCount = 0;
   let toClassifySpent = 0;
   for (const { transaction, classification } of items) {
@@ -109,6 +128,8 @@ export function monthReview({ month, categories, charges, items }: ReviewInput):
         toClassifySpent += expense;
       } else if (target.kind === 'ignore') {
         ignored += Math.abs(expense);
+      } else if (target.kind === 'loan') {
+        loanPaid += expense;
       } else if (target.kind === 'transfer') {
         // Virement d'un membre : il finance le budget, il n'en est pas une dépense.
         continue;
@@ -149,5 +170,14 @@ export function monthReview({ month, categories, charges, items }: ReviewInput):
     yearly,
     toClassify: { count: toClassifyCount, spent: toClassifySpent / 100 },
     ignored: ignored / 100,
+    loan:
+      loanPayment === 0 && loanPaid === 0
+        ? null
+        : {
+            planned: loanPayment,
+            paid: loanPaid / 100,
+            // Une mensualité se prélève telle quelle : pas de seuil « Attention ».
+            status: loanPaid > cents(loanPayment) ? 'over' : 'ok',
+          },
   };
 }

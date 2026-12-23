@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/WillyM12/BudgetManager/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Nouveautés
+
+* **banque:** virement principal du mois et mensualité d'après le prêt ([#32](https://github.com/WillyM12/BudgetManager/issues/32)) ([0149abd](https://github.com/WillyM12/BudgetManager/commit/0149abd23c3ddf45ce2958669a497b1b30432938))
+
 ## [0.7.0](https://github.com/WillyM12/BudgetManager/compare/v0.6.0...v0.7.0) (2026-12-23)
 
 

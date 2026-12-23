@@ -5,7 +5,7 @@ import { useRepository } from '../app/RepositoryContext';
 import ui from '../app/ui.module.css';
 import styles from './Operations.module.css';
 
-/** Part en cours de saisie : destination « category:id » ou « charge:id », montant saisi. */
+/** Part en cours de saisie : destination « category:id », « charge:id » ou « ignore », montant saisi. */
 export interface PartDraft {
   readonly key: number;
   readonly destination: string;
@@ -83,6 +83,7 @@ export function SplitEditor({
                   ))}
                 </optgroup>
               )}
+              <option value="ignore">Ignorer (ne compte pas)</option>
             </select>
           </label>
           <label className={ui.field}>

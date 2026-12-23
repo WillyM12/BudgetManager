@@ -44,7 +44,7 @@ function initialParts(initial: ManualTarget | undefined, total: number): PartDra
   if (initial?.kind === 'split') {
     return initial.parts.map((p, key) => ({
       key,
-      destination: `${p.target.kind}:${p.target.id}`,
+      destination: p.target.kind === 'ignore' ? 'ignore' : `${p.target.kind}:${p.target.id}`,
       amount: toInputValue(p.amount),
     }));
   }
@@ -130,10 +130,11 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
       kind: 'split',
       parts: parts.map((p) => {
         const [partKind, id = ''] = p.destination.split(':');
-        return {
-          target: { kind: partKind === 'charge' ? 'charge' : 'category', id },
-          amount: parseAmount(p.amount) ?? 0,
-        };
+        const target: ClassTarget =
+          partKind === 'ignore'
+            ? { kind: 'ignore' }
+            : { kind: partKind === 'charge' ? 'charge' : 'category', id };
+        return { target, amount: parseAmount(p.amount) ?? 0 };
       }),
     };
     if (!isValidSplit(split, transaction.amount)) {

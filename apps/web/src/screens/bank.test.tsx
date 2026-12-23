@@ -207,6 +207,33 @@ describe('classement des opérations', () => {
     expect(screen.getByText('Vie courante · Autre · Enfant')).toBeVisible();
   });
 
+  it('ignore une part d’un ticket, qui ne compte plus dans les dépenses', async () => {
+    const repository = household({
+      connection,
+      transactions: [tx('a', '2026-12-03', 'CB SUPERMARCHE 03/12', -84.27)],
+    });
+    renderApp({ repository, path: '/operations/a', user: camille });
+    await userEvent.click(screen.getByRole('radio', { name: 'Répartir' }));
+    await userEvent.selectOptions(screen.getByLabelText('Part 1'), 'Vie courante');
+    const [first, second] = screen.getAllByLabelText('Montant (€)');
+    await userEvent.clear(first as HTMLElement);
+    await userEvent.type(first as HTMLElement, '64,27');
+    await userEvent.type(second as HTMLElement, '20');
+    await userEvent.selectOptions(screen.getByLabelText('Part 2'), 'Ignorer (ne compte pas)');
+    await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
+
+    const hero = screen.getByRole('region', { name: 'Dépenses du mois' });
+    expect(within(hero).getByText(euro('64,27 €'))).toBeVisible();
+    expect(screen.getByText('Vie courante · Ignorée')).toBeVisible();
+    expect(repository.data.get(HID)?.transactions[0]?.manual).toEqual({
+      kind: 'split',
+      parts: [
+        { target: { kind: 'category', id: 'cat-1' }, amount: 64.27 },
+        { target: { kind: 'ignore' }, amount: 20 },
+      ],
+    });
+  });
+
   it('liste les règles avec leur nombre d’opérations, et les supprime', async () => {
     const repository = household({
       connection,

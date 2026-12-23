@@ -15,9 +15,12 @@ export type ClassTarget =
   | { readonly kind: 'charge'; readonly id: string }
   | { readonly kind: 'ignore' };
 
-/** Part d'une opération répartie : un montant (positif) vers une catégorie ou une charge. */
+/**
+ * Part d'une opération répartie : un montant (positif) vers une catégorie, une
+ * charge, ou ignoré (une part qui ne compte ni en dépense ni en entrée).
+ */
 export interface SplitPart {
-  readonly target: { readonly kind: 'category' | 'charge'; readonly id: string };
+  readonly target: ClassTarget;
   readonly amount: number;
 }
 
@@ -213,7 +216,7 @@ export function isValidSplit(split: Split, amount: number): boolean {
   return (
     split.parts.length >= 2 &&
     split.parts.length <= MAX_SPLIT_PARTS &&
-    split.parts.every((p) => p.amount > 0 && p.target.id !== '') &&
+    split.parts.every((p) => p.amount > 0 && (p.target.kind === 'ignore' || p.target.id !== '')) &&
     split.parts.reduce((sum, p) => sum + cents(p.amount), 0) === cents(Math.abs(amount))
   );
 }
@@ -243,7 +246,7 @@ export function manualFromDoc(data: unknown): ManualTarget | undefined {
   for (const part of parts as unknown[]) {
     const { target, amount } = (part ?? {}) as DocData;
     const t = targetFromDoc(target);
-    if (!t || t.kind === 'ignore' || typeof amount !== 'number' || !(amount > 0)) return undefined;
+    if (!t || typeof amount !== 'number' || !(amount > 0)) return undefined;
     read.push({ target: t, amount });
   }
   return read.length >= 2 ? { kind: 'split', parts: read } : undefined;

@@ -207,6 +207,11 @@ describe('répartition', () => {
       parts: [courses, { target: { kind: 'category' as const, id: '' }, amount: 20 }],
     };
     expect(isValidSplit(noTarget, -84.27)).toBe(false);
+    const ignored = {
+      kind: 'split' as const,
+      parts: [courses, { target: { kind: 'ignore' as const }, amount: 20 }],
+    };
+    expect(isValidSplit(ignored, -84.27)).toBe(true);
   });
 
   it('fait l’aller-retour en document et refuse les répartitions invalides', () => {
@@ -221,6 +226,15 @@ describe('répartition', () => {
       manualFromDoc({
         kind: 'split',
         parts: [...doc.parts, { target: { kind: 'ignore' }, amount: 1 }],
+      }),
+    ).toEqual({
+      kind: 'split',
+      parts: [courses, enfant, { target: { kind: 'ignore' }, amount: 1 }],
+    });
+    expect(
+      manualFromDoc({
+        kind: 'split',
+        parts: [...doc.parts, { target: { kind: 'autre' }, amount: 1 }],
       }),
     ).toBeUndefined();
     expect(

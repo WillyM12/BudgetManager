@@ -1,4 +1,5 @@
 import {
+  allocations,
   classify,
   effectiveRules,
   type BankTransaction,
@@ -50,6 +51,13 @@ export function targetLabel(
   return categories.find((c) => c.id === target.id)?.name ?? 'Catégorie supprimée';
 }
 
-/** Une opération ignorée (mouvement interne) ne compte ni en dépense ni en entrée. */
-export const isCounted = (item: ClassifiedTransaction) =>
-  item.classification.status === 'unclassified' || item.classification.target.kind !== 'ignore';
+/**
+ * Montant qui compte en dépense ou en entrée : sans les parts ignorées
+ * (mouvement interne, avance pour un tiers…). Signé, comme l'opération.
+ */
+export function countedAmount(item: ClassifiedTransaction): number {
+  const cents = allocations(item.transaction, item.classification)
+    .filter((a) => a.target?.kind !== 'ignore')
+    .reduce((sum, a) => sum + Math.round(a.amount * 100), 0);
+  return cents / 100;
+}

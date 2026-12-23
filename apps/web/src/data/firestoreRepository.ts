@@ -43,7 +43,7 @@ import {
   ruleFromDoc,
   ruleToDoc,
   SCHEMA_VERSION,
-  targetToDoc,
+  manualToDoc,
   type DocData,
 } from '@budget/core';
 import { householdFromDoc, pickHousehold } from './converters';
@@ -291,7 +291,7 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
 
     classifyTransaction(hid, transactionId, target) {
       return updateDoc(doc(sub(hid, COLLECTIONS.transactions), transactionId), {
-        manual: target ? targetToDoc(target) : deleteField(),
+        manual: target ? manualToDoc(target) : deleteField(),
       });
     },
 

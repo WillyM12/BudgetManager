@@ -5,7 +5,7 @@ import {
   type Category,
   type Charge,
   type Classification,
-  type ClassTarget,
+  type ManualTarget,
   type Rule,
 } from '@budget/core';
 import { useMemo } from 'react';
@@ -36,11 +36,14 @@ export function useClassified(): {
 
 /** Libellé d'une destination de classement. */
 export function targetLabel(
-  target: ClassTarget,
+  target: ManualTarget,
   categories: readonly Category[],
   charges: readonly Charge[],
 ): string {
   if (target.kind === 'ignore') return 'Ignorée';
+  if (target.kind === 'split') {
+    return target.parts.map((p) => targetLabel(p.target, categories, charges)).join(' · ');
+  }
   if (target.kind === 'charge') {
     return charges.find((c) => c.id === target.id)?.label ?? 'Charge supprimée';
   }

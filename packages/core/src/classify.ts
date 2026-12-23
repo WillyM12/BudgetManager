@@ -15,6 +15,24 @@ export type ClassTarget =
   | { readonly kind: 'charge'; readonly id: string }
   | { readonly kind: 'ignore' };
 
+/** Part d'une opération répartie : un montant (positif) vers une catégorie ou une charge. */
+export interface SplitPart {
+  readonly target: { readonly kind: 'category' | 'charge'; readonly id: string };
+  readonly amount: number;
+}
+
+/** Opération répartie à la main entre plusieurs destinations. */
+export interface Split {
+  readonly kind: 'split';
+  readonly parts: readonly SplitPart[];
+}
+
+/** Classement manuel : une destination, ou une répartition. */
+export type ManualTarget = ClassTarget | Split;
+
+/** Nombre maximal de parts d'une répartition (vérifié aussi par les règles Firestore). */
+export const MAX_SPLIT_PARTS = 20;
+
 export type Direction = 'debit' | 'credit' | 'any';
 
 export interface Rule {
@@ -27,11 +45,11 @@ export interface Rule {
 
 /** Opération avec son classement manuel éventuel. */
 export interface ClassifiedInput extends BankTransaction {
-  readonly manual?: ClassTarget;
+  readonly manual?: ManualTarget;
 }
 
 export type Classification =
-  | { readonly status: 'manual'; readonly target: ClassTarget }
+  | { readonly status: 'manual'; readonly target: ManualTarget }
   | { readonly status: 'rule'; readonly target: ClassTarget; readonly ruleId: string }
   | { readonly status: 'unclassified' };
 
@@ -155,9 +173,49 @@ export function suggestTarget(
 ): ClassTarget | undefined {
   const pattern = suggestPattern(transaction.label);
   if (!pattern) return undefined;
-  return history.find(
+  const manual = history.find(
     (t) => t.manual && t.id !== transaction.id && suggestPattern(t.label) === pattern,
   )?.manual;
+  // Une répartition dépend du montant : elle ne se propose pas.
+  return manual?.kind === 'split' ? undefined : manual;
+}
+
+/** Ce qui revient à une destination ; `null` : non classé. Montant signé, comme l'opération. */
+export interface Allocation {
+  readonly target: ClassTarget | null;
+  readonly amount: number;
+}
+
+const cents = (amount: number) => Math.round(amount * 100);
+
+/**
+ * Montants d'une opération par destination. Une répartition donne une part
+ * par destination ; ce qu'elle ne couvre pas (ou dépasse) reste non classé,
+ * pour que la somme égale toujours le montant de l'opération.
+ */
+export function allocations(
+  transaction: BankTransaction,
+  classification: Classification,
+): Allocation[] {
+  if (classification.status === 'unclassified') {
+    return [{ target: null, amount: transaction.amount }];
+  }
+  const { target } = classification;
+  if (target.kind !== 'split') return [{ target, amount: transaction.amount }];
+  const sign = transaction.amount < 0 ? -1 : 1;
+  const parts = target.parts.map((p) => ({ target: p.target, amount: sign * p.amount }));
+  const rest = cents(transaction.amount) - parts.reduce((sum, p) => sum + cents(p.amount), 0);
+  return rest === 0 ? parts : [...parts, { target: null, amount: rest / 100 }];
+}
+
+/** Une répartition est valide si ses parts sont positives et couvrent exactement le montant. */
+export function isValidSplit(split: Split, amount: number): boolean {
+  return (
+    split.parts.length >= 2 &&
+    split.parts.length <= MAX_SPLIT_PARTS &&
+    split.parts.every((p) => p.amount > 0 && p.target.id !== '') &&
+    split.parts.reduce((sum, p) => sum + cents(p.amount), 0) === cents(Math.abs(amount))
+  );
 }
 
 const DIRECTIONS: readonly Direction[] = ['debit', 'credit', 'any'];
@@ -173,6 +231,30 @@ export function targetFromDoc(data: unknown): ClassTarget | undefined {
 
 export function targetToDoc(target: ClassTarget): DocData {
   return target.kind === 'ignore' ? { kind: 'ignore' } : { kind: target.kind, id: target.id };
+}
+
+/** Classement manuel d'une opération, répartition comprise. */
+export function manualFromDoc(data: unknown): ManualTarget | undefined {
+  if (typeof data !== 'object' || data === null) return undefined;
+  const { kind, parts } = data as DocData;
+  if (kind !== 'split') return targetFromDoc(data);
+  if (!Array.isArray(parts)) return undefined;
+  const read: SplitPart[] = [];
+  for (const part of parts as unknown[]) {
+    const { target, amount } = (part ?? {}) as DocData;
+    const t = targetFromDoc(target);
+    if (!t || t.kind === 'ignore' || typeof amount !== 'number' || !(amount > 0)) return undefined;
+    read.push({ target: t, amount });
+  }
+  return read.length >= 2 ? { kind: 'split', parts: read } : undefined;
+}
+
+export function manualToDoc(manual: ManualTarget): DocData {
+  if (manual.kind !== 'split') return targetToDoc(manual);
+  return {
+    kind: 'split',
+    parts: manual.parts.map((p) => ({ target: targetToDoc(p.target), amount: p.amount })),
+  };
 }
 
 export function ruleFromDoc(id: string, data: DocData): Rule {

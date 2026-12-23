@@ -161,6 +161,52 @@ describe('classement des opérations', () => {
     expect(repository.data.get(HID)?.transactions[0]?.manual).toBeUndefined();
   });
 
+  it('répartit un ticket entre plusieurs catégories, dont une nouvelle', async () => {
+    const repository = household({
+      connection,
+      transactions: [tx('a', '2026-12-03', 'CB SUPERMARCHE 03/12', -84.27)],
+    });
+    renderApp({ repository, path: '/operations/a', user: camille });
+    await userEvent.click(screen.getByRole('radio', { name: 'Répartir' }));
+    expect(screen.queryByRole('checkbox', { name: /Créer une règle/ })).toBeNull();
+
+    // Toute la somme va d'abord à la première part.
+    expect(
+      screen.getAllByLabelText('Montant (€)').map((i) => (i as HTMLInputElement).value),
+    ).toEqual(['84,27', '']);
+    await userEvent.selectOptions(screen.getByLabelText('Part 1'), 'Vie courante');
+    const [first, second] = screen.getAllByLabelText('Montant (€)');
+    await userEvent.clear(first as HTMLElement);
+    await userEvent.type(first as HTMLElement, '64,27');
+    await userEvent.type(second as HTMLElement, '15');
+    expect(screen.getByText(euro('Reste à répartir : 5,00 €'))).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Nouvelle catégorie' }));
+    await userEvent.type(screen.getByLabelText('Nom de la catégorie'), 'Autre');
+    await userEvent.click(screen.getByRole('button', { name: 'Créer' }));
+    expect(screen.getByLabelText('Part 2')).toHaveDisplayValue('Autre');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(euro('84,27 € au total'));
+
+    await userEvent.click(screen.getByRole('button', { name: '+ Ajouter une part' }));
+    expect(screen.getAllByLabelText('Montant (€)').at(-1)).toHaveValue('5');
+    await userEvent.selectOptions(screen.getByLabelText('Part 3'), 'Enfant');
+    expect(screen.getByText('Tout le montant est réparti.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
+
+    const autre = repository.data.get(HID)?.categories.find((c) => c.name === 'Autre');
+    expect(repository.data.get(HID)?.transactions[0]?.manual).toEqual({
+      kind: 'split',
+      parts: [
+        { target: { kind: 'category', id: 'cat-1' }, amount: 64.27 },
+        { target: { kind: 'category', id: autre?.id }, amount: 15 },
+        { target: { kind: 'category', id: 'cat-2' }, amount: 5 },
+      ],
+    });
+    expect(screen.getByText('Vie courante · Autre · Enfant')).toBeVisible();
+  });
+
   it('liste les règles avec leur nombre d’opérations, et les supprime', async () => {
     const repository = household({
       connection,

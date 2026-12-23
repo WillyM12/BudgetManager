@@ -162,6 +162,15 @@ describe('opérations bancaires', () => {
     await assertFails(updateDoc(tx(W), { manual: { kind: 'category' } }));
     await assertFails(updateDoc(tx(W), { manual: { kind: 'ignore', id: 'x' } }));
     await assertFails(updateDoc(tx(W), { manual: 'ignore' }));
+    const part = { target: { kind: 'category', id: 'cat-1' }, amount: 10 };
+    await assertSucceeds(updateDoc(tx(W), { manual: { kind: 'split', parts: [part, part] } }));
+    await assertFails(updateDoc(tx(W), { manual: { kind: 'split', parts: [part] } }));
+    await assertFails(
+      updateDoc(tx(W), {
+        manual: { kind: 'split', parts: Array.from({ length: 21 }, () => part) },
+      }),
+    );
+    await assertFails(updateDoc(tx(W), { manual: { kind: 'split', parts: [part, part], x: 1 } }));
     await assertFails(updateDoc(tx(STRANGER), { manual: { kind: 'ignore' } }));
     await assertFails(deleteDoc(tx(W)));
   });

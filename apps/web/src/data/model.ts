@@ -3,7 +3,7 @@
  * Les types métier viennent de @budget/core ; ce fichier ajoute le foyer.
  */
 import type {
-  ClassTarget,
+  ManualTarget,
   Rule,
   BankConnection,
   BankTransaction,
@@ -112,7 +112,7 @@ export interface Repository {
   classifyTransaction(
     hid: string,
     transactionId: string,
-    target: ClassTarget | null,
+    target: ManualTarget | null,
   ): Promise<void>;
   /** Identifiant d'un nouveau document (généré hors ligne). */
   newId(): string;

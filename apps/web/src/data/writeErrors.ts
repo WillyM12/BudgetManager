@@ -35,6 +35,7 @@ export function reportWriteError(error: unknown): void {
 /** Écritures que les écrans lancent sans les attendre. */
 const FIRE_AND_FORGET = [
   'setAlertsDismissed',
+  'saveLoanPatterns',
   'updateProfile',
   'saveHouseholdSettings',
   'saveMemberSettings',

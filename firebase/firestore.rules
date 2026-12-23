@@ -45,6 +45,7 @@ service cloud.firestore {
     function validManual(manual) {
       return validTarget(manual)
         || validTransfer(manual)
+        || (manual is map && manual.kind == 'loan' && manual.keys().hasOnly(['kind']))
         || (manual is map && manual.kind == 'split' && manual.keys().hasOnly(['kind', 'parts'])
             && manual.parts is list && manual.parts.size() >= 2 && manual.parts.size() <= 20);
     }

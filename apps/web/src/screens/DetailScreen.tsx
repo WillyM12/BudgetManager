@@ -1,4 +1,4 @@
-import { formatEuro, formatPercent, type MemberMonthResult } from '@budget/core';
+import { formatEuro, formatMonth, formatPercent, type MemberMonthResult } from '@budget/core';
 import { useMonthBudget } from '../app/budget';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
@@ -127,6 +127,11 @@ export function DetailScreen() {
                 <span className={ui.amount}>{formatEuro(Number(amount))}</span>
               </div>
             ))}
+            <p className={ui.sub} style={{ margin: 0 }}>
+              {budget.assembly.loanSource.kind === 'bank'
+                ? `Mensualité : les prélèvements du prêt de ${formatMonth(budget.assembly.loanSource.month)}.`
+                : 'Mensualité : celle des paramètres du foyer.'}
+            </p>
             <div className={ui.row} style={{ fontWeight: 700 }}>
               <span>Total</span>
               <span className={ui.amount}>{formatEuro(budget.result.commonTotal)}</span>

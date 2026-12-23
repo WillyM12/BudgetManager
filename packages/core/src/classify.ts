@@ -41,11 +41,19 @@ export interface Transfer {
   readonly month?: MonthKey;
 }
 
-/** Destination d'une règle : une destination simple, ou le virement d'un membre. */
-export type RuleTarget = ClassTarget | Transfer;
+/**
+ * Prélèvement du prêt immobilier : il paie la mensualité, suivie à part dans le
+ * bilan, et fixe celle du budget suivant.
+ */
+export interface Loan {
+  readonly kind: 'loan';
+}
 
-/** Classement manuel : une destination, une répartition, ou un virement. */
-export type ManualTarget = ClassTarget | Split | Transfer;
+/** Destination d'une règle : une destination simple, un virement, ou le prêt. */
+export type RuleTarget = ClassTarget | Transfer | Loan;
+
+/** Classement manuel : une destination, une répartition, un virement, ou le prêt. */
+export type ManualTarget = ClassTarget | Split | Transfer | Loan;
 
 /** Nombre maximal de parts d'une répartition (vérifié aussi par les règles Firestore). */
 export const MAX_SPLIT_PARTS = 20;
@@ -89,6 +97,9 @@ export const CHARGE_RULE_PREFIX = 'charge:';
 /** Préfixe des règles qui reconnaissent le virement d'un membre. */
 export const TRANSFER_RULE_PREFIX = 'virement:';
 
+/** Préfixe des règles qui reconnaissent les prélèvements du prêt immobilier. */
+export const LOAN_RULE_PREFIX = 'pret:';
+
 /** Mot qui identifie un membre dans le libellé de son virement vers le compte joint. */
 export interface TransferPattern {
   readonly memberId: string;
@@ -96,17 +107,24 @@ export interface TransferPattern {
 }
 
 /**
- * Règles applicables : les virements des membres d'abord (un crédit qui porte
- * le nom d'un membre est son virement, quelle que soit la règle du foyer),
- * puis les motifs bancaires des charges et les règles du foyer. Parmi
- * celles-ci, le motif le plus long, donc le plus précis, l'emporte ; à
- * longueur égale, le motif d'une charge.
+ * Règles applicables : d'abord les virements des membres (un crédit qui porte
+ * le nom d'un membre est son virement, quelle que soit la règle du foyer) et
+ * les prélèvements du prêt (des débits), puis les motifs bancaires des charges
+ * et les règles du foyer. Dans chaque groupe, le motif le plus long, donc le
+ * plus précis, l'emporte ; à longueur égale, le motif d'une charge.
  */
 export function effectiveRules(
   rules: readonly Rule[],
   charges: readonly Charge[],
   transfers: readonly TransferPattern[] = [],
+  loans: readonly string[] = [],
 ): AppliedRule[] {
+  const fromLoans: AppliedRule[] = loans.map((pattern, i) => ({
+    id: `${LOAN_RULE_PREFIX}${String(i)}`,
+    pattern,
+    direction: 'debit',
+    target: { kind: 'loan' },
+  }));
   const fromTransfers: AppliedRule[] = transfers.map((t) => ({
     id: `${TRANSFER_RULE_PREFIX}${t.memberId}`,
     pattern: t.pattern,
@@ -129,7 +147,7 @@ export function effectiveRules(
     list
       .filter((r) => normalize(r.pattern) !== '')
       .toSorted((a, b) => normalize(b.pattern).length - normalize(a.pattern).length);
-  return [...byLength(fromTransfers), ...byLength([...fromCharges, ...rules])];
+  return [...byLength([...fromTransfers, ...fromLoans]), ...byLength([...fromCharges, ...rules])];
 }
 
 export function matches(rule: AppliedRule, transaction: BankTransaction): boolean {
@@ -306,6 +324,7 @@ export function manualFromDoc(data: unknown): ManualTarget | undefined {
   if (typeof data !== 'object' || data === null) return undefined;
   const { kind, parts } = data as DocData;
   if (kind === 'transfer') return transferFromDoc(data as DocData);
+  if (kind === 'loan') return { kind: 'loan' };
   if (kind !== 'split') return targetFromDoc(data);
   if (!Array.isArray(parts)) return undefined;
   const read: SplitPart[] = [];
@@ -319,6 +338,7 @@ export function manualFromDoc(data: unknown): ManualTarget | undefined {
 }
 
 export function manualToDoc(manual: ManualTarget): DocData {
+  if (manual.kind === 'loan') return { kind: 'loan' };
   if (manual.kind === 'transfer') {
     return manual.month
       ? { kind: 'transfer', memberId: manual.memberId, month: manual.month }

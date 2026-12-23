@@ -32,6 +32,8 @@ export interface Household {
   readonly profiles: Readonly<Record<string, MemberProfile>>;
   /** Alertes de l'accueil masquées par l'un des membres (voir alerts.ts). */
   readonly dismissedAlerts: readonly string[];
+  /** Textes qui reconnaissent les prélèvements du prêt immobilier sur le compte joint. */
+  readonly loanPatterns: readonly string[];
 }
 
 export interface HouseholdData {
@@ -99,6 +101,8 @@ export interface Repository {
   updateProfile(hid: string, uid: string, profile: MemberProfile): Promise<void>;
   /** Masque (ou réaffiche) des alertes de l'accueil, pour les deux membres. */
   setAlertsDismissed(hid: string, keys: readonly string[], dismissed: boolean): Promise<void>;
+  /** Libellés des prélèvements du prêt immobilier (voir Household.loanPatterns). */
+  saveLoanPatterns(hid: string, patterns: readonly string[]): Promise<void>;
   createInvitation(hid: string, uid: string, inviterName: string): Promise<Invitation>;
   getInvitation(code: string): Promise<Invitation | null>;
   joinHousehold(invitation: Invitation, uid: string, firstName: string): Promise<void>;

@@ -198,6 +198,10 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
       });
     },
 
+    saveLoanPatterns(hid, patterns) {
+      return updateDoc(household(hid), { loanPatterns: [...patterns] });
+    },
+
     updateProfile(hid, uid, profile) {
       return updateDoc(household(hid), { [`profiles.${uid}`]: profile });
     },

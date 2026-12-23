@@ -282,12 +282,13 @@ describe('virements des membres vers le compte joint', () => {
     renderApp({ repository: transfers(), path: '/', user: camille });
     const card = screen.getByRole('region', { name: 'Virements vers le compte joint' });
     // Attendu : 1 980 € et 1 080 € (voir budget.test.tsx).
+    // Seul le plus gros virement de Camille compte ; les 400 € sont à classer.
     expect(
-      within(card).getByText(euro('Reçu 1 900,00 € le 3 déc., il manque 80,00 €')),
+      within(card).getByText(euro('Reçu 1 500,00 € le 28 nov., il manque 480,00 €')),
     ).toBeVisible();
     expect(within(card).getByText(euro('✓ Reçu le 2 déc., 920,00 € en plus'))).toBeVisible();
-    // Le virement du 27 finance janvier, et aucun virement n'est à classer.
-    expect(screen.queryByRole('region', { name: /à classer/ })).toBeNull();
+    // Le virement du 27 finance janvier.
+    expect(screen.getByRole('heading', { name: '1 opération à classer' })).toBeVisible();
   });
 
   it('se rattachent à la main à un autre mois de budget', async () => {
@@ -306,7 +307,8 @@ describe('virements des membres vers le compte joint', () => {
     });
 
     await userEvent.click(screen.getByRole('link', { name: 'Accueil' }));
-    expect(screen.getByText(euro('✓ Reçu le 27 déc., 1 900,00 € en plus'))).toBeVisible();
+    // Un virement rattaché à la main compte toujours, en plus du principal.
+    expect(screen.getByText(euro('✓ Reçu le 27 déc., 1 500,00 € en plus'))).toBeVisible();
   });
 
   it('se désactivent ou se précisent dans le profil', async () => {
@@ -328,6 +330,52 @@ describe('virements des membres vers le compte joint', () => {
     // Le libellé ne contient plus le motif : les virements de Camille sont à classer.
     await userEvent.click(screen.getByRole('link', { name: 'Opérations' }));
     expect(screen.getByRole('button', { name: 'À classer (2)' })).toBeVisible();
+  });
+});
+
+describe('prêt immobilier', () => {
+  it('reconnaît ses prélèvements, qui fixent la mensualité du mois suivant', async () => {
+    const repository = household({
+      connection,
+      transactions: [
+        tx('p1', '2026-11-06', 'ECH PRET CAP+IN 0001 03', -1185.7),
+        tx('p2', '2026-11-06', 'ECH PRET CAP+IN 0001 02', -258.13),
+        tx('p3', '2026-12-05', 'ECH PRET CAP+IN 0001 03', -1185.7),
+        tx('p4', '2026-12-05', 'ECH PRET CAP+IN 0001 06', -183.65),
+      ],
+    });
+    renderApp({ repository, path: '/reglages', user: camille });
+    const form = screen.getByRole('form', { name: 'Prêt immobilier' });
+    await userEvent.type(
+      within(form).getByLabelText(/Libellés des prélèvements du prêt/),
+      'ECH PRET CAP+IN 0001 03{enter}ECH PRET CAP+IN 0001 02{enter}',
+    );
+    await userEvent.click(within(form).getByRole('button', { name: 'Enregistrer' }));
+    expect(repository.households.get(HID)?.loanPatterns).toEqual([
+      'ECH PRET CAP+IN 0001 03',
+      'ECH PRET CAP+IN 0001 02',
+    ]);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Accueil' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Voir le bilan complet' }));
+    const loan = screen.getByRole('region', { name: 'Prêt immobilier' });
+    expect(within(loan).getByText(euro('/ 1 443,83 €'))).toBeVisible();
+    expect(within(loan).getByText(euro('Reste 258,13 € à prélever'))).toBeVisible();
+    expect(
+      within(loan).getByText('Mensualité prévue : les prélèvements de novembre 2026.'),
+    ).toBeVisible();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Accueil' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Voir le détail du calcul' }));
+    expect(screen.getByText(euro('1 443,83 €'))).toBeVisible();
+    expect(
+      screen.getByText('Mensualité : les prélèvements du prêt de novembre 2026.'),
+    ).toBeVisible();
+
+    // Un autre prêt (06) n'est pas reconnu : il reste à classer.
+    await userEvent.click(screen.getByRole('link', { name: 'Opérations' }));
+    expect(screen.getByRole('button', { name: 'À classer (1)' })).toBeVisible();
+    expect(screen.getAllByText('Prêt immobilier')).toHaveLength(1);
   });
 });
 

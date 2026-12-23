@@ -40,6 +40,7 @@ export function SettingsScreen({ uid }: { uid: string }) {
       {household.members.length < 2 && <InvitationCard uid={uid} inviterName={me?.name ?? ''} />}
       <BankCard />
       <HouseholdSettingsForm />
+      <LoanPatternsForm />
       {members.map((m) => (
         <MemberSettingsForm key={m.id} member={m} />
       ))}
@@ -173,6 +174,53 @@ function Saved({ show, text }: { show: boolean; text: string }) {
       {text}
     </p>
   ) : null;
+}
+
+/** Libellés des prélèvements du prêt immobilier : ils fixent la mensualité du mois suivant. */
+function LoanPatternsForm() {
+  const repository = useRepository();
+  const { household } = useHousehold();
+  const [text, setText] = useState(household.loanPatterns.join('\n'));
+  const [saved, setSaved] = useState(false);
+
+  function handleSubmit(event: SyntheticEvent) {
+    event.preventDefault();
+    const patterns = text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+    repository.saveLoanPatterns(household.id, patterns).catch(console.error);
+    setSaved(true);
+  }
+
+  return (
+    <Section id="pret" title="Prêt immobilier">
+      <form className={ui.stack} onSubmit={handleSubmit} aria-label="Prêt immobilier">
+        <label className={ui.field}>
+          Libellés des prélèvements du prêt, un par ligne
+          <textarea
+            value={text}
+            rows={3}
+            onChange={(e) => {
+              setText(e.target.value);
+              setSaved(false);
+            }}
+            autoCapitalize="characters"
+            aria-describedby="pret-aide"
+          />
+        </label>
+        <p id="pret-aide" className={ui.sub}>
+          Un débit du compte joint dont le libellé contient l’une de ces lignes est un prélèvement
+          du prêt. Ceux d’un mois donnent la mensualité du budget suivant, à la place de celle des
+          paramètres du foyer.
+        </p>
+        <button type="submit" className={ui.secondary}>
+          Enregistrer
+        </button>
+        <Saved show={saved} text="Libellés du prêt enregistrés." />
+      </form>
+    </Section>
+  );
 }
 
 function HouseholdSettingsForm() {

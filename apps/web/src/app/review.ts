@@ -1,5 +1,6 @@
 import { monthReview, type MonthKey, type MonthReview } from '@budget/core';
 import { useMemo } from 'react';
+import { useMonthBudget } from './budget';
 import { useClassified } from './classification';
 import { useHousehold } from './HouseholdContext';
 
@@ -7,8 +8,18 @@ import { useHousehold } from './HouseholdContext';
 export function useMonthReview(month: MonthKey): MonthReview {
   const { data } = useHousehold();
   const { items } = useClassified();
+  const budget = useMonthBudget(month);
+  const loanPayment =
+    budget.status === 'ready' ? budget.assembly.input.household.loanPayment : undefined;
   return useMemo(
-    () => monthReview({ month, categories: data.categories, charges: data.charges, items }),
-    [month, data.categories, data.charges, items],
+    () =>
+      monthReview({
+        month,
+        categories: data.categories,
+        charges: data.charges,
+        items,
+        ...(loanPayment === undefined ? {} : { loanPayment }),
+      }),
+    [month, data.categories, data.charges, items, loanPayment],
   );
 }

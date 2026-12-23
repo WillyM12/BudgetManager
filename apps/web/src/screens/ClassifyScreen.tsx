@@ -36,6 +36,7 @@ const LABELS: Record<Kind, string> = {
   charge: 'Charge',
   split: 'Répartir',
   transfer: 'Virement',
+  loan: 'Prêt',
   ignore: 'Ignorer',
 };
 
@@ -43,7 +44,10 @@ const LABELS: Record<Kind, string> = {
 function kindsFor(amount: number, current: Kind): { value: Kind; label: string }[] {
   const special: Kind = amount > 0 ? 'transfer' : 'split';
   const kinds: Kind[] = ['category', 'charge', special, 'ignore'];
-  if (current !== special && (current === 'split' || current === 'transfer')) {
+  if (
+    current !== special &&
+    (current === 'split' || current === 'transfer' || current === 'loan')
+  ) {
     kinds.splice(3, 0, current);
   }
   return kinds.map((value) => ({ value, label: LABELS[value] }));
@@ -52,6 +56,7 @@ function kindsFor(amount: number, current: Kind): { value: Kind; label: string }
 const HINTS: Partial<Record<Kind, string>> = {
   split: 'Pour un ticket qui mêle plusieurs catégories : chaque part compte dans la sienne.',
   transfer: 'Le virement d’un membre finance le budget : il reste hors bilan.',
+  loan: 'Prélèvement du prêt immobilier : il a sa ligne dans le bilan et fixe la mensualité du mois suivant.',
   ignore: 'Pour un mouvement interne : il ne compte ni en dépense ni en entrée.',
 };
 
@@ -121,7 +126,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
       // Le signe du montant suffit : un remboursement va dans la même catégorie que l'achat.
       direction: 'any',
       target:
-        kind === 'ignore' || kind === 'split' || kind === 'transfer'
+        kind === 'ignore' || kind === 'split' || kind === 'transfer' || kind === 'loan'
           ? { kind: 'ignore' as const }
           : { kind, id: targetId },
     }),
@@ -205,6 +210,16 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
       submitTransfer();
       return;
     }
+    if (kind === 'loan') {
+      // Reconnu par les libellés du prêt (Réglages) : rien à enregistrer.
+      if (classification.status !== 'rule' || transaction.manual) {
+        repository
+          .classifyTransaction(household.id, transaction.id, { kind: 'loan' })
+          .catch(console.error);
+      }
+      navigate(back);
+      return;
+    }
     if (target.kind !== 'ignore' && !target.id) {
       setError(kind === 'charge' ? 'Choisissez une charge.' : 'Choisissez une catégorie.');
       return;
@@ -266,7 +281,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
             ? 'À classer.'
             : classification.status === 'manual'
               ? `Classée à la main : ${label(classification.target, transaction.date)}.`
-              : classification.target.kind === 'transfer'
+              : classification.target.kind === 'transfer' || classification.target.kind === 'loan'
                 ? `Reconnue à son libellé : ${label(classification.target, transaction.date)}.`
                 : `Classée par la règle « ${ruleName ?? ''} » : ${label(classification.target, transaction.date)}.`}
         </p>
@@ -356,7 +371,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
           </div>
         )}
 
-        {kind !== 'split' && kind !== 'transfer' && (
+        {kind !== 'split' && kind !== 'transfer' && kind !== 'loan' && (
           <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 600 }}>
             <input
               type="checkbox"
@@ -368,7 +383,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
             Créer une règle pour les opérations semblables
           </label>
         )}
-        {makeRule && kind !== 'split' && kind !== 'transfer' && (
+        {makeRule && kind !== 'split' && kind !== 'transfer' && kind !== 'loan' && (
           <>
             <TextField
               label="Le libellé contient"

@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.6.0](https://github.com/WillyM12/BudgetManager/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### Nouveautés
+
+* **banque:** choix du compte joint par son IBAN ([357b4a9](https://github.com/WillyM12/BudgetManager/commit/357b4a944322cf12ac2190dd77d9ab500bb1765b))
+* **banque:** synchronisation du compte joint avec Enable Banking ([aa39160](https://github.com/WillyM12/BudgetManager/commit/aa39160f56bc9c8e83351d9ad9b95c9ae2b375ad))
+* **banque:** synchronisation du compte joint avec Enable Banking ([9752e37](https://github.com/WillyM12/BudgetManager/commit/9752e378282a489096ba61c82d51cd88064485fc))
+
+
+### Corrections
+
+* **banque:** appel de fetch accepté par Cloudflare ([eea5def](https://github.com/WillyM12/BudgetManager/commit/eea5def9c990fa7267b73b3685cafaeb4e917d91))
+* **banque:** appel de fetch accepté par Cloudflare, cause des erreurs affichée ([d356d50](https://github.com/WillyM12/BudgetManager/commit/d356d5000081d496655559369d8f968aa24bdded))
+* **banque:** cause des erreurs du service affichée dans l'appli ([e2cef65](https://github.com/WillyM12/BudgetManager/commit/e2cef65d2968a7977554f8476612f30fc5fed6c1))
+* **banque:** compte joint choisi parmi plusieurs comptes autorisés ([f5fe38d](https://github.com/WillyM12/BudgetManager/commit/f5fe38de1b1921eb1bca3df88c891e35049e0cc3))
+* **banque:** compte joint choisi parmi plusieurs comptes autorisés ([3055688](https://github.com/WillyM12/BudgetManager/commit/3055688860dff68665cb7514e7cbc70f1f693659))
+* **ci:** banque et IBAN du compte joint lus dans des secrets ([5bab77e](https://github.com/WillyM12/BudgetManager/commit/5bab77eb4e7601ef1586ce320b157395860926be))
+* **ci:** déploiement du service bancaire ([530a794](https://github.com/WillyM12/BudgetManager/commit/530a7943c0bd53266dd45255150b5f90c47942e0))
+* **ci:** déploiement du service bancaire, banque et IBAN en secrets ([341565c](https://github.com/WillyM12/BudgetManager/commit/341565ca149f5d211ebb5b08250123eb9d43bdab))
+
 ## [0.5.0](https://github.com/WillyM12/BudgetManager/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 

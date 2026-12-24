@@ -1,0 +1,210 @@
+/* Accueil, charte Clair : carte des virements en sauge foncé, anneau du bilan. */
+
+.transfers {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--color-accent);
+  color: #fff;
+  border-radius: var(--radius-xl);
+  padding: 22px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  box-shadow: 0 10px 24px rgb(61 85 57 / 22%);
+}
+
+.transfers::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -70px;
+  top: -80px;
+  width: 200px;
+  height: 200px;
+  border: 28px solid rgb(255 255 255 / 16%);
+  border-radius: 50%;
+}
+
+.heroLabel {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #dce6d8;
+}
+
+.heroValue {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Part de chacun : blanc pour le premier membre, rose pour le second. */
+.split {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+}
+
+.split > span {
+  min-width: 4px;
+  border-radius: 6px;
+  transform-origin: left;
+  animation: grow 0.9s var(--ease-out) 0.3s both;
+}
+
+.members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.member {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  column-gap: 10px;
+  align-items: baseline;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  align-self: center;
+}
+
+.memberName {
+  font-weight: 600;
+}
+
+.memberAmount {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.memberNote {
+  grid-column: 2 / -1;
+  margin: 0;
+  font-size: 13px;
+  color: #dce6d8;
+}
+
+.heroLink {
+  align-self: flex-start;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.heroLink:hover {
+  color: var(--color-pink);
+}
+
+/* Reste à vivre : tuile rose pâle. */
+.remaining {
+  background: var(--color-pink-tint);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.remaining h2 {
+  font-family: inherit;
+  letter-spacing: 0.08em;
+  color: var(--color-pink-ink);
+}
+
+.remainingValue {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.remaining p:last-child {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-pink-ink);
+}
+
+/* Rappel de clôture : carte rose, bouton foncé. */
+.reminder {
+  background: var(--color-pink-tint);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.reminder h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.reminder p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-pink-ink);
+}
+
+.reminderButton {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Anneau du bilan : dépensé face au prévu. */
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ring {
+  flex: none;
+}
+
+.ringValue {
+  stroke-dasharray: 302;
+  animation: ring 1.2s var(--ease-out) 0.3s both;
+}
+
+@keyframes ring {
+  from {
+    stroke-dashoffset: 302;
+  }
+}
+
+.spent {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}

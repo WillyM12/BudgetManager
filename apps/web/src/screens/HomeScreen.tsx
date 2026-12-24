@@ -17,9 +17,9 @@ import { IgnoredOperations } from '../app/IgnoredOperations';
 import { ReviewLines } from '../app/ReviewLines';
 import { useRepository } from '../app/RepositoryContext';
 import { Link, useRouter } from '../app/router';
-import { Avatar, Hero, IconBadge, MemberSplit } from '../app/Visuals';
-import visuals from '../app/Visuals.module.css';
+import { IconBadge } from '../app/Visuals';
 import ui from '../app/ui.module.css';
+import styles from './Home.module.css';
 
 export function HomeScreen() {
   const { month } = useMonth();
@@ -53,16 +53,12 @@ function CloseReminder() {
   )
     return null;
   return (
-    <section className={ui.card} aria-labelledby="a-cloturer">
-      <h2 id="a-cloturer" style={{ margin: 0, fontSize: 16 }}>
-        {capitalized(formatMonth(previous))} n’est pas encore clôturé
-      </h2>
-      <p className={ui.sub} style={{ margin: 0 }}>
-        Figez son bilan, le solde du compte joint et les tickets restaurant dépensés.
-      </p>
+    <section className={styles.reminder} aria-labelledby="a-cloturer">
+      <h2 id="a-cloturer">{capitalized(formatMonth(previous))} n’est pas encore clôturé</h2>
+      <p>Figez son bilan, le solde du compte joint et les tickets restaurant dépensés.</p>
       <button
         type="button"
-        className={ui.primary}
+        className={styles.reminderButton}
         onClick={() => {
           setMonth(previous);
           navigate('/bilan');
@@ -96,44 +92,59 @@ function ReadyHome({
         )
       : [];
 
+  const total = results.reduce((sum, r) => sum + r.transfer, 0);
+  const fills = ['#fff', 'var(--color-pink)'];
+
   return (
     <>
-      <Hero
-        label="Reste à vivre"
-        labelledBy="reste"
-        value={formatEuro(budget.result.remainingToLive)}
-      >
-        Pour chacun de vous deux, après charges perso
-      </Hero>
-
-      <section className={ui.card} aria-labelledby="virements">
-        <h2 id="virements" className={ui.label}>
-          Virements vers le compte joint
-        </h2>
-        {results.map((r, i) => {
-          const member = members[i];
-          const deductions = [
-            r.directPayments ? `Paiements directs −${formatEuro(r.directPayments)}` : '',
-            r.mealVouchers ? `Tickets resto −${formatEuro(r.mealVouchers)}` : '',
-          ].filter(Boolean);
-          return (
-            <div key={r.id} className={visuals.memberRow}>
-              {member && <Avatar member={member} />}
-              <div>
-                <div className={ui.row}>
-                  <span style={{ fontWeight: 600 }}>{member?.name}</span>
-                  <span className={`${ui.big} ${ui.amount}`}>{formatEuro(r.transfer)}</span>
-                </div>
-                {deductions.length > 0 && <p className={ui.sub}>{deductions.join(' · ')}</p>}
+      <section className={styles.transfers} aria-labelledby="virements">
+        <div>
+          <h2 id="virements" className={styles.heroLabel}>
+            Virements vers le compte joint
+          </h2>
+          <p className={styles.heroValue}>{formatEuro(total)}</p>
+        </div>
+        {total > 0 && (
+          <div className={styles.split} aria-hidden="true">
+            {results.map((r, i) => (
+              <span
+                key={r.id}
+                style={{ flexGrow: Math.max(0, r.transfer), background: fills[i] }}
+              />
+            ))}
+          </div>
+        )}
+        <ul className={styles.members}>
+          {results.map((r, i) => {
+            const member = members[i];
+            const deductions = [
+              r.directPayments ? `Paiements directs −${formatEuro(r.directPayments)}` : '',
+              r.mealVouchers ? `Tickets resto −${formatEuro(r.mealVouchers)}` : '',
+            ].filter(Boolean);
+            return (
+              <li key={r.id} className={styles.member}>
+                <span className={styles.dot} style={{ background: fills[i] }} aria-hidden="true" />
+                <span className={styles.memberName}>{member?.name}</span>
+                <span className={styles.memberAmount}>{formatEuro(r.transfer)}</span>
+                {deductions.length > 0 && (
+                  <p className={styles.memberNote}>{deductions.join(' · ')}</p>
+                )}
                 <TransferLine transfers={received[i]} />
-              </div>
-            </div>
-          );
-        })}
-        <MemberSplit members={members} values={results.map((r) => r.transfer)} />
-        <Link to="/detail" className={ui.secondary}>
+              </li>
+            );
+          })}
+        </ul>
+        <Link to="/detail" className={styles.heroLink}>
           Voir le détail du calcul
         </Link>
+      </section>
+
+      <section className={styles.remaining} aria-labelledby="reste">
+        <h2 id="reste" className={ui.label}>
+          Reste à vivre
+        </h2>
+        <p className={styles.remainingValue}>{formatEuro(budget.result.remainingToLive)}</p>
+        <p>Pour chacun de vous deux, après charges perso</p>
       </section>
 
       <ReviewCard />
@@ -157,18 +168,18 @@ function TransferLine({ transfers }: { transfers: MemberTransfers | undefined })
   const extra = transfers.received - transfers.expected;
   const { text, color } =
     transfers.status === 'missing'
-      ? { text: 'Pas encore reçu', color: 'var(--color-muted)' }
+      ? { text: 'Pas encore reçu', color: '#dce6d8' }
       : transfers.status === 'partial'
         ? {
             text: `Reçu ${formatEuro(transfers.received)}${on}, il manque ${formatEuro(-extra)}`,
-            color: 'var(--color-warning)',
+            color: 'var(--color-pink)',
           }
         : {
             text: `✓ Reçu${on}${extra >= 0.005 ? `, ${formatEuro(extra)} en plus` : ''}`,
-            color: 'var(--color-accent-strong)',
+            color: '#fff',
           };
   return (
-    <p className={ui.sub} style={{ color, fontWeight: 600, margin: 0 }}>
+    <p className={styles.memberNote} style={{ color, fontWeight: 600 }}>
       {text}
     </p>
   );
@@ -186,11 +197,12 @@ function ReviewCard() {
       <h2 id="bilan" className={ui.label}>
         Bilan du mois
       </h2>
-      <div className={ui.row}>
-        <span>
-          <span className={`${ui.big} ${ui.amount}`}>{formatEuro(review.spent)}</span>{' '}
+      <div className={styles.summary}>
+        {review.planned > 0 && <SpentRing share={review.spent / review.planned} />}
+        <div>
+          <p className={styles.spent}>{formatEuro(review.spent)}</p>
           <span className={ui.sub}>dépensés sur {formatEuro(review.planned)} prévus</span>
-        </span>
+        </div>
       </div>
       <p className={review.overCount > 0 ? ui.warning : ui.sub} style={{ margin: 0 }}>
         {review.overCount === 0
@@ -203,6 +215,53 @@ function ReviewCard() {
         Voir le bilan complet
       </Link>
     </section>
+  );
+}
+
+/** Anneau : part du budget prévu déjà dépensée ; rose au-delà de 100 %. */
+function SpentRing({ share }: { share: number }) {
+  const percent = Math.round(Math.max(0, share) * 100);
+  const drawn = Math.min(1, Math.max(0, share));
+  return (
+    <svg
+      className={styles.ring}
+      width="96"
+      height="96"
+      viewBox="0 0 110 110"
+      role="img"
+      aria-label={`${String(percent)} % du budget dépensé`}
+    >
+      <circle
+        cx="55"
+        cy="55"
+        r="48"
+        fill="none"
+        strokeWidth="12"
+        style={{ stroke: 'var(--color-accent-tint)' }}
+      />
+      <circle
+        className={styles.ringValue}
+        cx="55"
+        cy="55"
+        r="48"
+        fill="none"
+        strokeWidth="12"
+        style={{ stroke: share > 1 ? 'var(--color-status-over-fill)' : 'var(--color-sage)' }}
+        strokeLinecap="round"
+        strokeDashoffset={302 * (1 - drawn)}
+        transform="rotate(-90 55 55)"
+      />
+      <text
+        x="55"
+        y="62"
+        textAnchor="middle"
+        fontSize="22"
+        fontWeight="700"
+        style={{ fontFamily: 'var(--font-display)', fill: 'var(--color-ink)' }}
+      >
+        {percent} %
+      </text>
+    </svg>
   );
 }
 

@@ -31,6 +31,13 @@ export interface EbTransaction {
   readonly debtor?: { name?: string | null } | null;
 }
 
+export interface EbBalance {
+  readonly balance_amount: { readonly amount: string; readonly currency: string };
+  /** CLBD (comptable de clôture), ITBD (comptable intrajournalier), ITAV, XPCD… */
+  readonly balance_type: string;
+  readonly reference_date?: string | null;
+}
+
 /** Erreur de l'API : le statut permet de reconnaître une autorisation expirée. */
 export class EbError extends Error {
   constructor(
@@ -160,5 +167,16 @@ export class EnableBanking {
       continuation = page.continuation_key ?? '';
     } while (continuation);
     return all;
+  }
+
+  /** Soldes du compte, tels que la banque les donne. */
+  async balances(accountUid: string, psu?: PsuHeaders): Promise<EbBalance[]> {
+    const page = await this.request<{ balances?: EbBalance[] }>(
+      'GET',
+      `/accounts/${encodeURIComponent(accountUid)}/balances`,
+      undefined,
+      psu,
+    );
+    return page.balances ?? [];
   }
 }

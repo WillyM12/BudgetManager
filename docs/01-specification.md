@@ -162,10 +162,10 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
 * Rapprochement automatique des virements attendus de chacun et de l'échéance du prêt. Un virement est reconnu à un mot de son libellé, propre à chaque membre ; fait à partir du 20, il compte pour le budget du mois suivant. Seul le plus gros virement de chacun par mois compte d'office ; les autres sont à classer. Les prélèvements du prêt, reconnus à leurs libellés, donnent la mensualité du budget suivant, qui ne se saisit plus à la main.
 * Filtres des opérations : recherche dans le libellé, statut, sens, catégorie ou charge, période.
 * Le **bilan mensuel** compare, par catégorie, ce qui a été dépensé au budget prévu.
-* **Fin de mois** :
-  * le solde du compte joint est **historisé uniquement**, sans report ni redistribution automatique ;
+* **Fin de mois** : un bouton « Clôturer » sur le bilan, rappelé sur l'accueil ; un mois clôturé peut être rouvert.
+  * le solde du compte joint est **historisé uniquement**, sans report ni redistribution automatique ; il est lu à la banque ;
   * les TR non dépensés sont reportés dans le budget du mois suivant ;
-  * les courses payées en TR sont ajoutées au bilan à partir des soldes saisis (5.3).
+  * les courses payées en TR sont ajoutées au bilan à partir des soldes saisis (5.3), dans la catégorie choisie, avec leur part affichée.
 * Rappel de **renouvellement de l'autorisation bancaire**, environ tous les 180 jours.
 
 ### 5.5 Règles de classement

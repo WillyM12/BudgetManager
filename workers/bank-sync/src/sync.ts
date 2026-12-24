@@ -22,6 +22,35 @@ const OVERLAP_DAYS = 10;
 
 const day = (time: number) => new Date(time).toISOString().slice(0, 10);
 
+/** Soldes comptables d'abord : ils correspondent aux opérations comptabilisées importées. */
+const BALANCE_TYPES = ['CLBD', 'ITBD', 'XPCD', 'CLAV', 'ITAV'];
+
+/**
+ * Solde du compte joint, pour la clôture du mois (core/closing.ts). Facultatif :
+ * une banque qui ne le donne pas n'empêche pas la synchronisation.
+ */
+async function readBalance(
+  bank: EnableBanking,
+  accountUid: string,
+  today: string,
+  psu?: PsuHeaders,
+): Promise<{ balance: number; balanceDate: string } | null> {
+  try {
+    const balances = await bank.balances(accountUid, psu);
+    const rank = (type: string) => {
+      const i = BALANCE_TYPES.indexOf(type);
+      return i === -1 ? BALANCE_TYPES.length : i;
+    };
+    const best = balances.toSorted((a, b) => rank(a.balance_type) - rank(b.balance_type))[0];
+    const amount = Number(best?.balance_amount.amount);
+    if (!best || !Number.isFinite(amount)) return null;
+    const date = best.reference_date ?? '';
+    return { balance: amount, balanceDate: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today };
+  } catch {
+    return null;
+  }
+}
+
 /** Champs écrits par la synchronisation ; le classement fait dans l'appli est conservé. */
 const TRANSACTION_FIELDS = ['date', 'label', 'amount', 'currency'];
 
@@ -50,6 +79,7 @@ export async function syncHousehold(
     const transactions = await toBankTransactions(
       await bank.transactions(session.accountUid, day(from), psu),
     );
+    const balance = await readBalance(bank, session.accountUid, day(now()), psu);
     await db.commit([
       ...transactions.map((t) => ({
         path: `households/${hid}/${COLLECTIONS.transactions}/${t.id}`,
@@ -58,8 +88,8 @@ export async function syncHousehold(
       })),
       {
         path: connectionPath(hid),
-        data: { status: 'active', lastSyncAt: new Date(now()).toISOString() },
-        mask: ['status', 'lastSyncAt', 'lastError'],
+        data: { status: 'active', lastSyncAt: new Date(now()).toISOString(), ...balance },
+        mask: ['status', 'lastSyncAt', 'lastError', ...(balance ? ['balance', 'balanceDate'] : [])],
       },
     ]);
     return { count: transactions.length };

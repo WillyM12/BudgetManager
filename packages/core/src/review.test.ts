@@ -209,3 +209,42 @@ describe('bilan du mois', () => {
     expect(review).toMatchObject({ planned: 0, spent: 0, overCount: 0 });
   });
 });
+
+describe('tickets restaurant dans le bilan', () => {
+  it('ajoutent les TR dépensés à la catégorie choisie, et les montrent à part', () => {
+    const review = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [charge('courses', 600)],
+      items: [item(-412.5, to('courses'))],
+      mealVouchers: { categoryId: 'courses', amount: 150 },
+    });
+    expect(review.lines).toEqual([
+      { category: CATEGORIES[0], planned: 600, spent: 562.5, mealVouchers: 150, status: 'warning' },
+    ]);
+    expect(review.spent).toBe(562.5);
+    expect(review.mealVouchers).toBe(150);
+  });
+
+  it('se rangent sous « catégorie supprimée » si la catégorie a disparu, et rien sans TR', () => {
+    const lost = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [],
+      items: [],
+      mealVouchers: { categoryId: 'disparue', amount: 20 },
+    });
+    expect(lost.lines).toEqual([
+      { category: null, planned: 0, spent: 20, mealVouchers: 20, status: 'unplanned' },
+    ]);
+    const none = monthReview({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [charge('courses', 600)],
+      items: [],
+      mealVouchers: { categoryId: 'courses', amount: 0 },
+    });
+    expect(none.lines[0]).not.toHaveProperty('mealVouchers');
+    expect(none.mealVouchers).toBe(0);
+  });
+});

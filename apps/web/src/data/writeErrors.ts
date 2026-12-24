@@ -48,6 +48,8 @@ const FIRE_AND_FORGET = [
   'saveRule',
   'deleteRule',
   'classifyTransaction',
+  'closeMonth',
+  'reopenMonth',
 ] as const satisfies readonly (keyof Repository)[];
 
 /** Le même dépôt, qui signale en plus les écritures refusées. */

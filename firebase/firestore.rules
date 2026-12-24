@@ -97,8 +97,15 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['manual'])
           && (!('manual' in request.resource.data) || validManual(request.resource.data.manual));
 
-        // Mois : créé à la clôture, puis figé (spec §6).
-        allow create: if isMemberAfter(hid) && collection == 'months';
+        // Mois clôturé (core/closing.ts) : créé par le membre qui clôture, jamais
+        // modifié (chiffres figés, spec §6) ; le supprimer rouvre le mois.
+        allow create: if isMemberAfter(hid) && collection == 'months'
+          && docId.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+          && request.resource.data.closedBy == request.auth.uid
+          && request.resource.data.keys().hasOnly(['closedAt', 'closedBy', 'jointBalance',
+               'mealVoucherCategoryId', 'mealVoucherCards', 'transfers', 'loanPayment', 'review'])
+          && request.resource.data.review is map;
+        allow delete: if isMember(hid) && collection == 'months';
       }
     }
 

@@ -12,6 +12,8 @@ import type {
   HouseholdSettings,
   Income,
   MemberSettings,
+  MonthClosing,
+  MonthKey,
 } from '@budget/core';
 import {
   EMPTY_DATA,
@@ -232,6 +234,17 @@ export class MemoryRepository implements Repository {
     return this.update(hid, (d) => ({ ...d, rules: d.rules.filter((r) => r.id !== ruleId) }));
   }
 
+  closeMonth(hid: string, closing: MonthClosing) {
+    return this.update(hid, (d) => ({
+      ...d,
+      months: [...d.months.filter((m) => m.month !== closing.month), closing],
+    }));
+  }
+
+  reopenMonth(hid: string, month: MonthKey) {
+    return this.update(hid, (d) => ({ ...d, months: d.months.filter((m) => m.month !== month) }));
+  }
+
   classifyTransaction(hid: string, transactionId: string, target: ManualTarget | null) {
     return this.update(hid, (d) => ({
       ...d,
@@ -322,6 +335,7 @@ export function referenceHousehold(): MemoryRepository {
     transactions: [],
     bankConnections: [],
     rules: [],
+    months: [],
   });
   return repository;
 }

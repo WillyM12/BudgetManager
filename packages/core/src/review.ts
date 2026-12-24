@@ -9,6 +9,8 @@
  *   Les opérations et parts ignorées ne comptent pas.
  * - Les virements des membres financent le budget : ils restent hors bilan.
  * - Le prêt immobilier a sa propre ligne : mensualité prévue face aux prélèvements.
+ * - Les tickets restaurant dépensés, connus à la clôture, s'ajoutent à la
+ *   catégorie choisie : ils paient des courses prévues au budget commun.
  * - Les charges annuelles sont lissées dans le budget mais prélevées en une
  *   fois : elles sont suivies à part, pour ne pas faire « dépasser » leur
  *   catégorie le mois du prélèvement.
@@ -31,6 +33,11 @@ export interface ReviewInput {
   }[];
   /** Mensualité du prêt immobilier prévue pour le mois. */
   readonly loanPayment?: number;
+  /**
+   * Tickets restaurant dépensés dans le mois (connus à la clôture) : des
+   * dépenses de la catégorie choisie, payées hors du compte joint.
+   */
+  readonly mealVouchers?: { readonly categoryId: string; readonly amount: number };
 }
 
 /** Prêt immobilier du mois : mensualité prévue face aux prélèvements. */
@@ -53,8 +60,10 @@ export interface ReviewLine {
   /** Catégorie ; `null` pour une destination disparue (catégorie ou charge supprimée). */
   readonly category: Category | null;
   readonly planned: number;
-  /** Dépense nette : débits moins remboursements. */
+  /** Dépense nette : débits moins remboursements, tickets restaurant compris. */
   readonly spent: number;
+  /** Part de la dépense payée en tickets restaurant, s'il y en a. */
+  readonly mealVouchers?: number;
   readonly status: ReviewStatus;
 }
 
@@ -70,6 +79,8 @@ export interface MonthReview {
   readonly lines: readonly ReviewLine[];
   readonly planned: number;
   readonly spent: number;
+  /** Part de la dépense payée en tickets restaurant. */
+  readonly mealVouchers: number;
   /** Catégories au-delà de leur budget, ou dépensées sans budget. */
   readonly overCount: number;
   readonly yearly: readonly YearlyPayment[];
@@ -97,6 +108,7 @@ export function monthReview({
   charges,
   items,
   loanPayment = 0,
+  mealVouchers,
 }: ReviewInput): MonthReview {
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const chargeById = new Map(charges.map((c) => [c.id, c]));
@@ -143,6 +155,10 @@ export function monthReview({
     }
   }
 
+  const vouchers = mealVouchers ? cents(mealVouchers.amount) : 0;
+  const voucherKey = mealVouchers ? known(mealVouchers.categoryId) : '';
+  if (vouchers !== 0) add(spent, voucherKey, vouchers);
+
   const order = (key: string) => categoryById.get(key)?.order ?? Number.MAX_SAFE_INTEGER;
   const lines = [...new Set([...planned.keys(), ...spent.keys()])]
     .map((key) => ({ key, p: planned.get(key) ?? 0, s: spent.get(key) ?? 0 }))
@@ -152,6 +168,7 @@ export function monthReview({
       category: categoryById.get(key) ?? null,
       planned: p / 100,
       spent: s / 100,
+      ...(vouchers !== 0 && key === voucherKey ? { mealVouchers: vouchers / 100 } : {}),
       status: statusOf(p, s),
     }));
 
@@ -166,6 +183,7 @@ export function monthReview({
     lines,
     planned: lines.reduce((sum, l) => sum + cents(l.planned), 0) / 100,
     spent: lines.reduce((sum, l) => sum + cents(l.spent), 0) / 100,
+    mealVouchers: vouchers / 100,
     overCount: lines.filter((l) => l.status === 'over' || l.status === 'unplanned').length,
     yearly,
     toClassify: { count: toClassifyCount, spent: toClassifySpent / 100 },

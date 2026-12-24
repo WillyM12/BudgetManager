@@ -2,7 +2,7 @@ import type { BankConnection, BankTransaction } from '@budget/core';
 import { act, screen, within } from '@testing-library/react';
 import { reportWriteError } from '../data/writeErrors';
 import userEvent from '@testing-library/user-event';
-import { HID, referenceHousehold, UID_A } from '../test/memoryRepository';
+import { HID, referenceHousehold, UID_A, UID_B } from '../test/memoryRepository';
 import { renderApp } from '../test/renderApp';
 
 const camille = { uid: UID_A, displayName: 'Camille Durand' };
@@ -585,6 +585,157 @@ describe('bilan du mois', () => {
     ]);
     await userEvent.click(within(card).getByRole('link', { name: 'Voir le bilan complet' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Bilan du mois' })).toBeVisible();
+  });
+});
+
+describe('clôture du mois', () => {
+  // Décembre : Camille a reçu 20 TR de 8 € (budget de décembre, revenus de novembre).
+  function december() {
+    const repository = household({
+      connection: { ...connection, balance: { amount: 1000, date: '2027-01-04' } },
+      transactions: [
+        {
+          ...tx('a', '2026-12-03', 'CB SUPERMARCHE', -500),
+          manual: { kind: 'category', id: 'cat-1' },
+        },
+        tx('b', '2026-12-08', 'CB PHARMACIE', -17.9),
+        tx('c', '2027-01-02', 'VIR LIVRET', 200),
+      ],
+    });
+    const data = repository.data.get(HID);
+    if (data) {
+      repository.data.set(HID, {
+        ...data,
+        memberSettings: data.memberSettings.map((m) =>
+          m.memberId === UID_A ? { ...m, mealVoucherValue: 8 } : m,
+        ),
+        incomes: data.incomes.map((i) =>
+          i.memberId === UID_A ? { ...i, mealVoucherCount: 20 } : i,
+        ),
+      });
+    }
+    return repository;
+  }
+
+  it('fige le bilan avec la part des tickets restaurant, puis se rouvre', async () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+    const repository = december();
+    renderApp({ repository, path: '/', user: camille });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clôturer décembre 2026' }));
+    const card = screen.getByRole('region', { name: 'Clôturer décembre 2026' });
+    // Solde au 31 décembre : 1 000 € lus le 4 janvier, moins le virement du 2.
+    expect(within(card).getByText(euro('800,00 €'))).toBeVisible();
+    expect(
+      within(card).getByText('1 opération est encore à classer : elle restera hors bilan.'),
+    ).toBeVisible();
+    expect(within(card).getByText(euro('Reçus pour ce mois : 160,00 €'))).toBeVisible();
+
+    const end = within(card).getByLabelText('Solde de la carte TR de Camille au 31 déc. (€)');
+    await userEvent.type(end, 'beaucoup');
+    await userEvent.click(within(card).getByRole('button', { name: 'Clôturer le mois' }));
+    expect(within(card).getByText('Solde attendu, en euros.')).toBeVisible();
+    await userEvent.clear(end);
+    await userEvent.type(end, '200');
+    await userEvent.click(within(card).getByRole('button', { name: 'Clôturer le mois' }));
+    expect(
+      within(card).getByText('Plus que les TR disponibles : vérifiez les soldes.'),
+    ).toBeVisible();
+    await userEvent.clear(end);
+    await userEvent.type(end, '30');
+    expect(within(card).getByText(euro('130,00 €'))).toBeVisible();
+    expect(within(card).getByLabelText('Courses payées en tickets restaurant')).toHaveValue(
+      'cat-1',
+    );
+    await userEvent.click(within(card).getByRole('button', { name: 'Clôturer le mois' }));
+
+    // Bilan figé : les TR s'ajoutent à « Vie courante » et se voient à part.
+    expect(repository.data.get(HID)?.months).toEqual([
+      expect.objectContaining({
+        month: '2026-12',
+        closedBy: UID_A,
+        jointBalance: 800,
+        mealVoucherCategoryId: 'cat-1',
+        mealVoucherCards: { [UID_A]: { startBalance: 0, received: 160, endBalance: 30 } },
+      }),
+    ]);
+    const closed = screen.getByRole('region', { name: 'Mois clôturé' });
+    expect(within(closed).getByText(/Clôturé le .* par Camille/)).toBeVisible();
+    expect(
+      within(closed).getByText(
+        euro('Tickets restaurant de Camille : 130,00 € dépensés, 30,00 € reportés'),
+      ),
+    ).toBeVisible();
+    const hero = screen.getByRole('region', { name: 'Dépensé ce mois' });
+    expect(within(hero).getByText(euro('630,00 €'))).toBeVisible();
+    expect(within(hero).getByText(euro('dont 130,00 € en tickets restaurant'))).toBeVisible();
+    const lines = within(screen.getByRole('region', { name: 'Par catégorie' }));
+    expect(lines.getByText(euro('dont 130,00 € en tickets restaurant'))).toBeVisible();
+
+    // Un classement fait après la clôture ne change plus le bilan.
+    await act(async () => {
+      await repository.classifyTransaction(HID, 'b', { kind: 'category', id: 'cat-1' });
+    });
+    expect(within(hero).getByText(euro('630,00 €'))).toBeVisible();
+
+    // Rouvrir : le calcul redevient vivant.
+    await userEvent.click(within(closed).getByRole('button', { name: 'Rouvrir le mois' }));
+    await userEvent.click(within(closed).getByRole('button', { name: 'Annuler' }));
+    await userEvent.click(within(closed).getByRole('button', { name: 'Rouvrir le mois' }));
+    await userEvent.click(within(closed).getByRole('button', { name: 'Confirmer la réouverture' }));
+    expect(repository.data.get(HID)?.months).toEqual([]);
+    expect(
+      within(screen.getByRole('region', { name: 'Dépensé ce mois' })).getByText(euro('517,90 €')),
+    ).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Clôturer décembre 2026' })).toBeVisible();
+  });
+
+  it('reprend le solde de carte du mois précédent, et attend la fin du mois', async () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+    const repository = december();
+    await repository.closeMonth(HID, {
+      month: '2026-11',
+      closedAt: '2026-12-01T08:00:00.000Z',
+      closedBy: UID_B,
+      jointBalance: null,
+      mealVoucherCategoryId: null,
+      mealVoucherCards: { [UID_A]: { startBalance: 0, received: 0, endBalance: 12 } },
+      transfers: {},
+      loanPayment: 0,
+      review: {
+        lines: [],
+        planned: 0,
+        spent: 0,
+        mealVouchers: 0,
+        overCount: 0,
+        yearly: [],
+        toClassify: { count: 0, spent: 0 },
+        ignored: 0,
+        loan: null,
+      },
+    });
+    renderApp({ repository, path: '/', user: camille });
+    await userEvent.click(screen.getByRole('button', { name: 'Clôturer décembre 2026' }));
+    const card = screen.getByRole('region', { name: 'Clôturer décembre 2026' });
+    expect(
+      within(card).getByText(
+        euro('Reçus pour ce mois : 160,00 € · solde au début du mois : 12,00 €'),
+      ),
+    ).toBeVisible();
+    expect(within(card).queryByLabelText(/au début du mois/)).toBeNull();
+
+    // Novembre, clôturé par Dominique, sans solde connu.
+    await userEvent.click(screen.getByRole('button', { name: 'Mois précédent' }));
+    const closed = screen.getByRole('region', { name: 'Mois clôturé' });
+    expect(within(closed).getByText(/par Dominique/)).toBeVisible();
+    expect(within(closed).getByText('non connu')).toBeVisible();
+
+    // Janvier n'est pas terminé.
+    await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }));
+    expect(
+      screen.getByText('La clôture du mois sera possible à partir du 1er février 2027.'),
+    ).toBeVisible();
   });
 });
 

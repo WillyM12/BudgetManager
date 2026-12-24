@@ -28,7 +28,12 @@ export const TRANSFER_REMINDER_DAY = 5;
 export const CONSENT_REMINDER_DAYS = 7;
 
 export type Reminder =
-  | { readonly kind: 'toClassify'; readonly count: number }
+  | {
+      readonly kind: 'toClassify';
+      readonly count: number;
+      /** Opération à classer la plus récente. */
+      readonly latestId: string;
+    }
   | { readonly kind: 'closeMonth'; readonly month: MonthKey }
   | { readonly kind: 'salaryMissing'; readonly memberId: string; readonly month: MonthKey }
   | {
@@ -83,8 +88,12 @@ export function reminders(data: ReminderData, today: string): Reminder[] {
   const items = classifyTransactions(data);
   const result: Reminder[] = [];
 
-  const toClassify = items.filter((i) => i.classification.status === 'unclassified').length;
-  if (toClassify > 0) result.push({ kind: 'toClassify', count: toClassify });
+  const toClassify = items
+    .filter((i) => i.classification.status === 'unclassified')
+    .map((i) => i.transaction)
+    .sort((x, y) => y.date.localeCompare(x.date) || y.id.localeCompare(x.id));
+  const [latest] = toClassify;
+  if (latest) result.push({ kind: 'toClassify', count: toClassify.length, latestId: latest.id });
 
   const previous = addMonths(month, -1);
   if (
@@ -147,6 +156,30 @@ export function reminders(data: ReminderData, today: string): Reminder[] {
     }
   }
   return result;
+}
+
+/**
+ * Clé d'un rappel masqué. Elle change avec ce qui le motive : le rappel
+ * revient pour une nouvelle opération à classer, une catégorie de plus
+ * dépassée, un autre mois ou une nouvelle autorisation bancaire.
+ */
+export function reminderKey(reminder: Reminder): string {
+  const parts = ((): (string | number | boolean)[] => {
+    switch (reminder.kind) {
+      case 'toClassify':
+        return [reminder.latestId];
+      case 'closeMonth':
+        return [reminder.month];
+      case 'salaryMissing':
+      case 'transferMissing':
+        return [reminder.memberId, reminder.month];
+      case 'categoryOver':
+        return [reminder.month, reminder.count];
+      case 'bankConsent':
+        return [reminder.expired, reminder.validUntil];
+    }
+  })();
+  return ['rappel', reminder.kind, ...parts].join(':');
 }
 
 export interface ReminderText {

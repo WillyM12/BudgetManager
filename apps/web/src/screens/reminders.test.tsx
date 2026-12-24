@@ -43,6 +43,7 @@ describe('rappels', () => {
     expect(
       within(list)
         .getAllByRole('button')
+        .filter((b) => !b.getAttribute('aria-label')?.startsWith('Masquer'))
         .map((b) => b.textContent),
     ).toEqual([
       expect.stringMatching(/^2 opérations à classer/),
@@ -53,9 +54,25 @@ describe('rappels', () => {
     ]);
 
     // Le mois à clôturer s'ouvre sur son bilan.
-    await userEvent.click(within(list).getByRole('button', { name: /Novembre 2026 à clôturer/ }));
+    await userEvent.click(within(list).getByRole('button', { name: /^Novembre 2026 à clôturer/ }));
     expect(screen.getByRole('heading', { level: 1, name: 'Bilan du mois' })).toBeVisible();
     expect(screen.getByText('Budget de novembre 2026')).toBeVisible();
+  });
+
+  it('se masquent pour les deux membres et se réaffichent', async () => {
+    renderApp({ repository: withOperations(), user: camille });
+    await userEvent.click(screen.getByRole('link', { name: 'Rappels : 4 en attente' }));
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Masquer « Novembre 2026 à clôturer »' }),
+    );
+    expect(screen.queryByText('Novembre 2026 à clôturer')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Rappels : 3 en attente' })).toBeVisible();
+    expect(screen.getByText(/1 rappel masqué/)).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Réafficher' }));
+    expect(screen.getByText('Novembre 2026 à clôturer')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Rappels : 4 en attente' })).toBeVisible();
   });
 
   it('disent quand tout est à jour', async () => {

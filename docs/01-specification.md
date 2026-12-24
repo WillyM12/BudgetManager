@@ -197,6 +197,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
   * virement d'un membre absent ou incomplet, du 5 au jour de bascule (le 20) ;
   * catégories du mois au-delà du budget ;
   * autorisation bancaire expirée, ou qui expire dans les 7 jours.
+* Chaque rappel peut être masqué, pour les deux membres, et réaffiché. Un rappel masqué revient si sa raison change : nouvelle opération à classer, catégorie de plus au-delà du budget, autre mois, nouvelle autorisation bancaire.
 
 ## 6. Modèle de données (logique)
 

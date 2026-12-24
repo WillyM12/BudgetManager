@@ -1,6 +1,12 @@
 import type { BankTransaction } from './bank.ts';
 import type { Charge } from './model.ts';
-import { reminders, reminderText, type Reminder, type ReminderData } from './reminders.ts';
+import {
+  reminderKey,
+  reminders,
+  reminderText,
+  type Reminder,
+  type ReminderData,
+} from './reminders.ts';
 
 const A = 'uid-membre-a';
 const B = 'uid-membre-b';
@@ -80,7 +86,9 @@ describe('rappels du foyer', () => {
       ],
       months: [{ month: '2026-11' }],
     });
-    expect(reminders(data, '2026-12-03')).toEqual([{ kind: 'toClassify', count: 1 }]);
+    expect(reminders(data, '2026-12-03')).toEqual([
+      { kind: 'toClassify', count: 1, latestId: 'a' },
+    ]);
   });
 
   it('rappelle de clôturer le mois écoulé qui a des opérations', () => {
@@ -177,8 +185,8 @@ describe('texte des rappels', () => {
   it('dit chaque rappel en une phrase', () => {
     expect(
       [
-        { kind: 'toClassify', count: 1 },
-        { kind: 'toClassify', count: 3 },
+        { kind: 'toClassify', count: 1, latestId: 'a' },
+        { kind: 'toClassify', count: 3, latestId: 'a' },
         { kind: 'closeMonth', month: '2026-11' },
         { kind: 'salaryMissing', memberId: A, month: '2026-12' },
         { kind: 'transferMissing', memberId: B, month: '2026-12', missing: 120.5 },
@@ -195,6 +203,37 @@ describe('texte des rappels', () => {
       '2 catégories au-delà du budget — Dépenses de décembre 2026 plus élevées que prévu.',
       'Autorisation bancaire expirée — Reconnectez le compte joint pour reprendre la synchronisation.',
       'Autorisation bancaire bientôt expirée — Elle prend fin le 8 décembre : renouvelez-la dans les réglages.',
+    ]);
+  });
+});
+
+describe('clé d’un rappel masqué', () => {
+  it('change avec ce qui motive le rappel', () => {
+    const data = household({
+      transactions: [
+        tx('a', '2026-12-01', 'CB X', -1),
+        tx('c', '2026-12-02', 'CB Y', -1),
+        tx('b', '2026-12-02', 'CB Z', -1),
+      ],
+      months: [{ month: '2026-11' }],
+    });
+    expect(reminders(data, '2026-12-03').map(reminderKey)).toEqual(['rappel:toClassify:c']);
+    expect(
+      (
+        [
+          { kind: 'closeMonth', month: '2026-11' },
+          { kind: 'salaryMissing', memberId: A, month: '2026-12' },
+          { kind: 'transferMissing', memberId: B, month: '2026-12', missing: 3 },
+          { kind: 'categoryOver', month: '2026-12', count: 2 },
+          { kind: 'bankConsent', expired: false, validUntil: '2026-12-08T00:00:00Z' },
+        ] as Reminder[]
+      ).map(reminderKey),
+    ).toEqual([
+      'rappel:closeMonth:2026-11',
+      `rappel:salaryMissing:${A}:2026-12`,
+      `rappel:transferMissing:${B}:2026-12`,
+      'rappel:categoryOver:2026-12:2',
+      'rappel:bankConsent:false:2026-12-08T00:00:00Z',
     ]);
   });
 });

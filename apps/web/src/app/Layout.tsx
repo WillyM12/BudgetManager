@@ -60,7 +60,7 @@ export function Layout({
   const { members } = useHousehold();
   const { path } = useRouter();
   const current = activeTab(path);
-  const count = useReminders().length;
+  const count = useReminders().filter((r) => !r.dismissed).length;
   useAppBadge(count);
 
   return (

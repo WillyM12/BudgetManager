@@ -1,10 +1,12 @@
-import { reminders, reminderText, type MonthKey, type Reminder } from '@budget/core';
+import { reminderKey, reminders, reminderText, type MonthKey, type Reminder } from '@budget/core';
 import { useEffect, useMemo } from 'react';
 import { transferPatterns } from './classification';
 import { useHousehold } from './HouseholdContext';
 
 export interface ReminderView {
+  /** Clé du rappel masqué (core/reminders.ts). */
   readonly key: string;
+  readonly dismissed: boolean;
   readonly title: string;
   readonly detail: string;
   /** Écran où agir. */
@@ -36,7 +38,7 @@ function target(reminder: Reminder): Pick<ReminderView, 'to' | 'month'> {
   }
 }
 
-/** Rappels du foyer (core/reminders.ts), prêts à afficher. */
+/** Rappels du foyer (core/reminders.ts), prêts à afficher, masqués compris. */
 export function useReminders(): ReminderView[] {
   const { household, data, members } = useHousehold();
   const today = todayKey();
@@ -50,8 +52,9 @@ export function useReminders(): ReminderView[] {
         loanPatterns: household.loanPatterns,
       },
       today,
-    ).map((reminder, index) => ({
-      key: `${reminder.kind}-${String(index)}`,
+    ).map((reminder) => ({
+      key: reminderKey(reminder),
+      dismissed: household.dismissedAlerts.includes(reminderKey(reminder)),
       ...reminderText(reminder, name),
       ...target(reminder),
     }));

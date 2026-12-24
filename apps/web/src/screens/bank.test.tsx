@@ -792,8 +792,13 @@ describe('historique des mois clôturés', () => {
     const repository = household({ transactions: [] });
     await repository.closeMonth(HID, closing('2026-10', 1000, 940));
     await repository.closeMonth(HID, closing('2026-11', 1000, 1080.5));
-    renderApp({ repository, path: '/bilan', user: camille });
-    await userEvent.click(screen.getByRole('link', { name: 'Historique des mois clôturés' }));
+    renderApp({ repository, path: '/', user: camille });
+    const nav = () => screen.getByRole('navigation', { name: 'Navigation principale' });
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Historique' }));
+    expect(within(nav()).getByRole('link', { name: 'Historique' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
 
     const hero = screen.getByRole('region', { name: 'Mois dans le budget' });
     expect(within(hero).getByText('1 sur 2')).toBeVisible();

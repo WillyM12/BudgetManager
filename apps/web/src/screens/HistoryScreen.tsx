@@ -34,7 +34,7 @@ export function HistoryScreen() {
   };
 
   return (
-    <Layout title="Historique" kicker="Mois clôturés" back="/bilan">
+    <Layout title="Historique" kicker="Mois clôturés">
       {result.months.length === 0 ? (
         <section className={ui.card} aria-labelledby="vide">
           <h2 id="vide" className={ui.label}>

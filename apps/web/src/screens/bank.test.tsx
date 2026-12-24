@@ -631,6 +631,8 @@ describe('bilan du mois', () => {
     const card = screen.getByRole('region', { name: 'Bilan du mois' });
     expect(within(card).getByText(euro('dépensés sur 1 100,00 € prévus'))).toBeVisible();
     expect(within(card).getByText('2 catégories au-delà du budget.')).toBeVisible();
+    // L'anneau donne la part du prévu déjà dépensée (1 244,27 € sur 1 100 €).
+    expect(within(card).getByRole('img', { name: '113 % du budget dépensé' })).toBeVisible();
     const lines = [...(within(card).getAllByRole('list')[0]?.children ?? [])].map(
       (li) => li.textContent,
     );

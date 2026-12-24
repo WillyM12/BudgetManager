@@ -1,14 +1,14 @@
 /*
- * Couleurs des parts : palette de référence validée (daltonisme compris) dans cet
- * ordre de segments. Le bleu et l'orange, couleurs des deux membres, sont évités.
- * Contraste faible sur fond blanc : les montants sont toujours écrits à côté.
+ * Couleurs des parts, dans la charte Clair : sauge, prune, ocre, rose, olive.
+ * Palette vérifiée dans cet ordre de segments (daltonisme compris).
+ * L'ocre a un contraste faible sur fond blanc : les montants sont toujours écrits à côté.
  */
 .root {
-  --part-common: #00b894;
-  --part-loan: #6a4ce2;
-  --part-savings: #f2a600;
-  --part-personal: #ee7fac;
-  --part-remaining: #008a17;
+  --part-common: #5e9a50;
+  --part-loan: #7a55a8;
+  --part-savings: #d69a1f;
+  --part-personal: #d6558f;
+  --part-remaining: #6e7f1f;
 }
 
 .bar {
@@ -21,6 +21,8 @@
 
 .segment {
   min-width: 2px;
+  transform-origin: left;
+  animation: grow 0.9s var(--ease-out) 0.3s both;
   transition: opacity 120ms;
 }
 
@@ -49,7 +51,7 @@
 .swatch {
   width: 12px;
   height: 12px;
-  border-radius: 3px;
+  border-radius: 50%;
 }
 
 .share {
@@ -87,4 +89,6 @@
   background: var(--part-common);
   border-radius: 0 4px 4px 0;
   min-width: 2px;
+  transform-origin: left;
+  animation: grow 0.9s var(--ease-out) 0.3s both;
 }

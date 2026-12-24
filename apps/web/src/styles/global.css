@@ -89,6 +89,14 @@ h3 {
   letter-spacing: -0.01em;
 }
 
+a {
+  color: var(--color-accent);
+}
+
+a:hover {
+  color: var(--color-accent-strong);
+}
+
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;

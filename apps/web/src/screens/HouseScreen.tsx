@@ -34,13 +34,21 @@ const KIND_LABELS: Record<HousePaymentKind, string> = {
 
 const KIND_STYLE: Record<HousePaymentKind, { name: IconName; color: string; background: string }> =
   {
-    downPayment: { name: 'coins', color: '#5b3fd0', background: '#efecfc' },
+    downPayment: {
+      name: 'coins',
+      color: 'var(--color-pink-ink)',
+      background: 'var(--color-pink-tint)',
+    },
     loan: {
       name: 'calendar',
       color: 'var(--color-accent)',
       background: 'var(--color-accent-tint)',
     },
-    works: { name: 'hammer', color: '#a14b00', background: '#fdf0e3' },
+    works: {
+      name: 'hammer',
+      color: 'var(--color-status-caution)',
+      background: 'var(--color-status-caution-tint)',
+    },
   };
 
 const KIND_SINGULAR: Record<HousePaymentKind, string> = {

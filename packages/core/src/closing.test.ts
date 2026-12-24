@@ -2,6 +2,7 @@ import type { BankTransaction } from './bank.ts';
 import {
   closingFromDoc,
   closingToDoc,
+  history,
   isClosable,
   jointBalanceAt,
   lastDayOfMonth,
@@ -21,6 +22,37 @@ const tx = (date: string, amount: number): BankTransaction => ({
   label: 'OPERATION',
   amount,
   currency: 'EUR',
+});
+
+function closed(month: string, planned: number, spent: number): MonthClosing {
+  return closingFromDoc(month, {
+    closedAt: '2026-12-01T08:00:00.000Z',
+    closedBy: A,
+    review: { planned, spent, mealVouchers: 12, overCount: spent > planned ? 1 : 0 },
+  });
+}
+
+describe('historique', () => {
+  it('donne le verdict de chaque mois clôturé, du plus récent au plus ancien', () => {
+    const result = history([
+      closed('2026-10', 1000, 1000),
+      closed('2026-12', 1000, 1080.3),
+      closed('2026-11', 900.1, 850),
+    ]);
+    expect(result.months.map((m) => [m.month, m.status, m.margin])).toEqual([
+      ['2026-12', 'over', -80.3],
+      ['2026-11', 'ok', 50.1],
+      ['2026-10', 'ok', 0],
+    ]);
+    expect(result.months[0]).toMatchObject({
+      spent: 1080.3,
+      planned: 1000,
+      mealVouchers: 12,
+      overCount: 1,
+    });
+    expect(result).toMatchObject({ ok: 2, over: 1, margin: -30.2 });
+    expect(history([])).toEqual({ months: [], ok: 0, over: 0, margin: 0 });
+  });
 });
 
 describe('clôture du mois', () => {
@@ -53,7 +85,7 @@ describe('clôture du mois', () => {
     expect(totalMealVouchersUsed(cards)).toBe(195.5);
   });
 
-  it('fait l’aller-retour en base et reprend les soldes de carte du mois précédent', () => {
+  it('fait l’aller-retour en base', () => {
     const charges: Charge[] = [
       {
         id: 'energie',

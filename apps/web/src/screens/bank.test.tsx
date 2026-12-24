@@ -1,4 +1,4 @@
-import type { BankConnection, BankTransaction } from '@budget/core';
+import type { BankConnection, BankTransaction, MonthClosing, MonthKey } from '@budget/core';
 import { act, screen, within } from '@testing-library/react';
 import { reportWriteError } from '../data/writeErrors';
 import userEvent from '@testing-library/user-event';
@@ -758,6 +758,80 @@ describe('clôture du mois', () => {
     const closed = screen.getByRole('region', { name: 'Mois clôturé' });
     expect(within(closed).getByText(/par Dominique/)).toBeVisible();
     expect(within(closed).getByText('non connu')).toBeVisible();
+  });
+});
+
+describe('historique des mois clôturés', () => {
+  const closing = (month: MonthKey, planned: number, spent: number): MonthClosing => ({
+    month,
+    closedAt: '2026-12-02T08:00:00.000Z',
+    closedBy: UID_A,
+    jointBalance: month === '2026-11' ? 812.4 : null,
+    mealVoucherCategoryId: 'cat-1',
+    mealVoucherCards: {},
+    transfers: {
+      [UID_A]: { expected: 1500, received: 1500 },
+      [UID_B]: { expected: 900, received: 850 },
+    },
+    loanPayment: 0,
+    review: {
+      lines: [],
+      planned,
+      spent,
+      mealVouchers: month === '2026-11' ? 130 : 0,
+      overCount: spent > planned ? 2 : 0,
+      yearly: [],
+      toClassify: { count: 0, spent: 0 },
+      ignored: 0,
+      loan: null,
+    },
+  });
+
+  it('donne le verdict de chaque mois et mène à son bilan', async () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+    const repository = household({ transactions: [] });
+    await repository.closeMonth(HID, closing('2026-10', 1000, 940));
+    await repository.closeMonth(HID, closing('2026-11', 1000, 1080.5));
+    renderApp({ repository, path: '/', user: camille });
+    const nav = () => screen.getByRole('navigation', { name: 'Navigation principale' });
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Historique' }));
+    expect(within(nav()).getByRole('link', { name: 'Historique' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    const hero = screen.getByRole('region', { name: 'Mois dans le budget' });
+    expect(within(hero).getByText('1 sur 2')).toBeVisible();
+    expect(
+      within(hero).getByText(euro('1 mois dépassé · 20,50 € au-delà du prévu au total')),
+    ).toBeVisible();
+
+    const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-labelledby'));
+    expect(regions).toEqual(['resume', 'mois-2026-11', 'mois-2026-10']);
+    const november = within(screen.getByRole('region', { name: 'Novembre 2026' }));
+    expect(november.getByText('Dépassé')).toBeVisible();
+    expect(november.getByText(euro('Dépassé de 80,50 € · 2 catégories au-delà'))).toBeVisible();
+    expect(november.getByText(euro('dont 130,00 € en tickets restaurant'))).toBeVisible();
+    expect(november.getByText(euro('812,40 €'))).toBeVisible();
+    expect(november.getByText('Virement de Dominique')).toBeVisible();
+    const october = within(screen.getByRole('region', { name: 'Octobre 2026' }));
+    expect(october.getByText('OK')).toBeVisible();
+    expect(october.getByText(euro('60,00 € sous le prévu'))).toBeVisible();
+    expect(october.getByText('non connu')).toBeVisible();
+
+    await userEvent.click(november.getByRole('button', { name: 'Voir le bilan de novembre 2026' }));
+    expect(screen.getByRole('heading', { name: 'Bilan du mois' })).toBeVisible();
+    expect(screen.getByText('Budget de novembre 2026')).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Mois clôturé' })).toBeVisible();
+  });
+
+  it('explique comment remplir l’historique', async () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+    renderApp({ repository: household({ transactions: [] }), path: '/historique', user: camille });
+    expect(screen.getByRole('heading', { name: 'Aucun mois clôturé' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Bilan de décembre 2026' }));
+    expect(screen.getByText('Budget de décembre 2026')).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Clôturer décembre 2026' })).toBeVisible();
   });
 });
 

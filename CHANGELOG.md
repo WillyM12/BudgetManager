@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.0](https://github.com/WillyM12/BudgetManager/compare/v0.10.0...v0.11.0) (2026-12-24)
+
+
+### Nouveautés
+
+* **accueil:** opérations ignorées dépliables sur l’accueil ([#42](https://github.com/WillyM12/BudgetManager/issues/42)) ([e9a6cc2](https://github.com/WillyM12/BudgetManager/commit/e9a6cc2902fedd509cd366d2c15d6dad8351f00e))
+* **accueil:** opérations par catégorie dépliables sur l’accueil ([d5405cd](https://github.com/WillyM12/BudgetManager/commit/d5405cda88fef0632f484982ef83eb2e90166cc2))
+* **bilan:** opérations par catégorie et ignorées, règles plus sûres ([d5405cd](https://github.com/WillyM12/BudgetManager/commit/d5405cda88fef0632f484982ef83eb2e90166cc2))
+
 ## [0.10.0](https://github.com/WillyM12/BudgetManager/compare/v0.9.0...v0.10.0) (2026-12-24)
 
 

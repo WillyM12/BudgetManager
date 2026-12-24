@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0](https://github.com/WillyM12/BudgetManager/compare/v0.11.0...v1.0.0) (2026-12-24)
+
+
+### Nouveautés
+
+* **rappels:** cloche des rappels et pastille sur l’icône ([f338f57](https://github.com/WillyM12/BudgetManager/commit/f338f57740fa94ea3b107c2c1e6fbb7f946c5e2b))
+* **rappels:** masquer un rappel ([f338f57](https://github.com/WillyM12/BudgetManager/commit/f338f57740fa94ea3b107c2c1e6fbb7f946c5e2b))
+* **rappels:** notifications push des rappels ([#49](https://github.com/WillyM12/BudgetManager/issues/49)) ([47852ca](https://github.com/WillyM12/BudgetManager/commit/47852ca1185c0f91a308ec246721f9c45e1876ef))
+* **ui:** accueil et graphique de répartition dans la charte Clair ([#46](https://github.com/WillyM12/BudgetManager/issues/46)) ([2ca8d6a](https://github.com/WillyM12/BudgetManager/commit/2ca8d6a2ca2e0115857c7e53dcf4f38e47aa5c7f))
+* **ui:** charte Clair, polices auto-hébergées et animations ([44fcd21](https://github.com/WillyM12/BudgetManager/commit/44fcd21d5cb7faad3b67cd930d289cc57797f503))
+* **ui:** connexion, maison et contrôles dans la charte Clair ([#47](https://github.com/WillyM12/BudgetManager/issues/47)) ([66cf131](https://github.com/WillyM12/BudgetManager/commit/66cf13126c68b94aaf16936a3ce931deb5260457))
+* **ui:** nouvelle icône, toit et deux cercles avec un euro ([44fcd21](https://github.com/WillyM12/BudgetManager/commit/44fcd21d5cb7faad3b67cd930d289cc57797f503))
+
 ## [0.11.0](https://github.com/WillyM12/BudgetManager/compare/v0.10.0...v0.11.0) (2026-12-24)
 
 

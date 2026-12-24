@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/WillyM12/BudgetManager/compare/v0.8.0...v0.9.0) (2026-12-24)
+
+
+### Nouveautés
+
+* **operations:** filtres des opérations et mensualité d'après la banque ([3572947](https://github.com/WillyM12/BudgetManager/commit/357294731a9f28598aea54274a9aa415c04a1d7e))
+
 ## [0.8.0](https://github.com/WillyM12/BudgetManager/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 

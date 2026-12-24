@@ -126,6 +126,11 @@ Sans ces réglages, l'environnement se déploie sans synchronisation : l'appli l
 
    Les variables s'affichent en clair dans les journaux des Actions, publics pour un dépôt public : tout ce qui est personnel (banque, IBAN) va dans un secret.
 5. Redéployer l'environnement (voir « Redéployer une version »), puis, dans l'appli : **Réglages → Compte joint → Relier le compte joint**.
+6. **Notifications** (facultatif, gratuit) : le service de synchronisation envoie les rappels aux téléphones abonnés, par Web Push, sans service tiers.
+   * Générer une paire de clés **par environnement** : `pnpm --filter @budget/scripts vapid-keys`. Rien n'est écrit sur le disque.
+   * Dans l'environnement GitHub : variable `VAPID_PUBLIC_KEY` (la clé publique, qui n'a rien de secret) et secret `VAPID_PRIVATE_KEY`.
+   * Redéployer, puis, sur chaque téléphone : **Réglages → Notifications → Activer sur ce téléphone**. Sur iPhone (iOS 16.4 ou plus récent), l'appli doit d'abord être installée sur l'écran d'accueil.
+   * Changer de clés désabonne tous les téléphones : chacun réactive alors les notifications.
 
 ## 7. Vérification
 

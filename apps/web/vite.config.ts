@@ -45,6 +45,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Réception des notifications et toucher (public/push-sw.js).
+        importScripts: ['push-sw.js'],
         navigateFallbackDenylist: [/^\/__\//, /^\/(confidentialite|conditions)\.html$/],
       },
     }),

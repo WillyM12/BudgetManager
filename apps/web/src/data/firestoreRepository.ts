@@ -40,6 +40,7 @@ import {
   incomeFromDoc,
   incomeToDoc,
   memberSettingsFromDoc,
+  PUSH_SUBSCRIPTIONS,
   memberSettingsToDoc,
   readAll,
   ruleFromDoc,
@@ -49,6 +50,12 @@ import {
   type DocData,
 } from '@budget/core';
 import { householdFromDoc, pickHousehold } from './converters';
+
+/** Identifiant stable d'un abonnement : l'empreinte de son adresse d'envoi. */
+async function subscriptionId(endpoint: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
 import { reportingWrites } from './writeErrors';
 import {
   EMPTY_DATA,
@@ -199,6 +206,17 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
       return updateDoc(household(hid), {
         dismissedAlerts: dismissed ? arrayUnion(...keys) : arrayRemove(...keys),
       });
+    },
+
+    async savePushSubscription(hid, uid, subscription) {
+      await setDoc(
+        doc(household(hid), PUSH_SUBSCRIPTIONS, await subscriptionId(subscription.endpoint)),
+        { memberId: uid, ...subscription, createdAt: serverTimestamp() },
+      );
+    },
+
+    async deletePushSubscription(hid, endpoint) {
+      await deleteDoc(doc(household(hid), PUSH_SUBSCRIPTIONS, await subscriptionId(endpoint)));
     },
 
     saveLoanPatterns(hid, patterns) {

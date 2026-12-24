@@ -38,6 +38,13 @@ export interface Household {
   readonly loanPatterns: readonly string[];
 }
 
+/** Abonnement Web Push d'un téléphone (PushSubscription.toJSON()). */
+export interface PushSubscriptionData {
+  readonly endpoint: string;
+  readonly p256dh: string;
+  readonly auth: string;
+}
+
 export interface HouseholdData {
   readonly householdSettings: readonly Dated<HouseholdSettings>[];
   readonly memberSettings: readonly Dated<MemberSettings>[];
@@ -106,6 +113,10 @@ export interface Repository {
   updateProfile(hid: string, uid: string, profile: MemberProfile): Promise<void>;
   /** Masque (ou réaffiche) des alertes de l'accueil, pour les deux membres. */
   setAlertsDismissed(hid: string, keys: readonly string[], dismissed: boolean): Promise<void>;
+  /** Enregistre l'abonnement aux notifications de ce téléphone, au nom du membre. */
+  savePushSubscription(hid: string, uid: string, subscription: PushSubscriptionData): Promise<void>;
+  /** Retire l'abonnement d'un téléphone (identifié par son adresse d'envoi). */
+  deletePushSubscription(hid: string, endpoint: string): Promise<void>;
   /** Libellés des prélèvements du prêt immobilier (voir Household.loanPatterns). */
   saveLoanPatterns(hid: string, patterns: readonly string[]): Promise<void>;
   createInvitation(hid: string, uid: string, inviterName: string): Promise<Invitation>;

@@ -66,18 +66,21 @@ households/{hid}
   ├── housePayments/{id}             apport, mensualité ou travaux ; montant par membre ; source
   ├── bankConnections/{id}           compte joint : IBAN masqué, expiration du consentement (aucun jeton)
   ├── transactions/{bankTxId}        opération (écrite par le worker), classement manuel éventuel
-  └── rules/{id}                     motif, cible : catégorie, charge ou « ignorer » (débits et crédits)
+  ├── rules/{id}                     motif, cible : catégorie, charge ou « ignorer » (débits et crédits)
+  └── pushSubscriptions/{empreinte}  abonnement aux notifications d'un téléphone, au nom d'un membre
 
 invitations/{code}                   foyer, créateur, prénom affiché, expiration (7 jours)
 bankSessions/{hid}                   session Enable Banking du foyer (worker uniquement)
 bankStates/{state}                   demande de connexion en cours, 1 heure (worker uniquement)
+pushStates/{hid}                     rappels déjà notifiés au foyer (worker uniquement)
 ```
 
 Règles d'accès :
 * lecture et écriture réservées à `request.auth.uid in households/{hid}.members` ;
 * un foyer est créé par un seul membre, lui-même. Le conjoint le rejoint avec un lien d'invitation : le code (20 caractères aléatoires) est le secret partagé, lisible à l'unité mais jamais listable. L'adhésion n'est acceptée que pour un foyer d'un seul membre, avec un code valide et non expiré, en n'ajoutant que soi-même ;
 * `transactions` et `bankConnections` sont écrites par le worker, avec un compte de service. Le client ne modifie d'une opération que son classement manuel (`manual`) ;
-* `bankSessions` et `bankStates` sont inaccessibles au client ;
+* `bankSessions`, `bankStates` et `pushStates` sont inaccessibles au client ;
+* un abonnement aux notifications (`pushSubscriptions`) n'est lu, écrit et supprimé que par le membre qui l'a créé ;
 * `months/*` est créé par le membre qui clôture (`closedBy`), puis jamais modifié ; le supprimer rouvre le mois.
 
 Les règles sont testées automatiquement avec l'émulateur.
@@ -102,7 +105,8 @@ Les règles sont testées automatiquement avec l'émulateur.
    La **clôture du mois** (`core/closing.ts`, `months/{AAAA-MM}`) se fait depuis le bilan, à partir du 1er du mois suivant ; l'accueil la rappelle. Elle fige le bilan, les virements attendus et reçus, la mensualité et le solde du compte joint au dernier jour du mois. Ce solde est recalculé à partir du dernier solde lu par la synchronisation (solde comptable de préférence) et des opérations passées depuis. Les TR dépensés viennent des revenus du mois, comme sur l'écran Revenus (`solde de fin du mois précédent + TR reçus − solde de fin du mois`) : rien n'est ressaisi, et un solde manquant ou incohérent renvoie vers Revenus avant de clôturer. Ils s'ajoutent à la catégorie choisie et se voient à part dans le bilan. Un mois clôturé affiche son bilan figé ; le rouvrir supprime le document. L'écran **Historique** (`/historique`, onglet de la navigation et lien depuis le bilan) liste les mois clôturés avec leur verdict (`core/closing.ts`, `history`) : « OK » si la dépense reste dans le prévu, « Dépassé » sinon, avec l'écart, la part des TR, les virements reçus face aux attendus et le solde du compte joint.
 3. **« Actualiser ».** Un appel authentifié avec le jeton Firebase de l'utilisateur, que le worker vérifie. Il est limité par la banque.
 4. **Expiration.** Le consentement dure environ 180 jours. Le worker enregistre la date d'expiration, et l'appli prévient 15 jours avant.
-5. **Secrets du worker** : clé privée Enable Banking, compte de service Firebase. Rien de tout cela n'est dans le dépôt.
+5. **Notifications.** Après chaque synchronisation planifiée, même en échec, le worker calcule les rappels du foyer avec le module `core` (`reminders.ts`), comme la cloche de l'appli, sans ceux qu'un membre a masqués. Les rappels absents de `pushStates/{hid}` sont envoyés en un seul message à chaque téléphone abonné (`notify.ts`) : leurs titres, sans montant. Le message est chiffré pour le téléphone (RFC 8291) et signé par les clés VAPID de l'environnement (RFC 8292), avec WebCrypto (`webpush.ts`) : aucun service tiers. Un abonnement que le service de push déclare disparu (404 ou 410) est supprimé. Le service worker de l'appli (`public/push-sw.js`) affiche la notification, met à jour la pastille de l'icône, et ouvre les rappels d'un toucher.
+6. **Secrets du worker** : clé privée Enable Banking, compte de service Firebase, clé privée VAPID. Rien de tout cela n'est dans le dépôt.
 
 Le worker parle à Firestore par l'API REST, avec un compte de service dédié (rôle *Cloud Datastore User*). Il est testé avec de faux serveurs (Google, Firestore, Enable Banking) : aucune requête ne sort pendant les tests.
 

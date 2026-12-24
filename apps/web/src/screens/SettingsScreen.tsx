@@ -24,6 +24,7 @@ import ui from '../app/ui.module.css';
 import type { Invitation } from '../data/model';
 import { AppVersion } from './AppVersion';
 import { BankCard } from './BankCard';
+import { NotificationsCard } from './NotificationsCard';
 import { RulesCard } from './RulesCard';
 
 const percentInput = (fraction: number | undefined) =>
@@ -40,6 +41,7 @@ export function SettingsScreen({ uid }: { uid: string }) {
     <Layout title="Réglages" kicker="Foyer">
       {household.members.length < 2 && <InvitationCard uid={uid} inviterName={me?.name ?? ''} />}
       <BankCard />
+      <NotificationsCard uid={uid} />
       <HouseholdSettingsForm />
       <LoanPatternsForm />
       {members.map((m) => (

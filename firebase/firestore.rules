@@ -24,6 +24,17 @@ service cloud.firestore {
       return ['transactions', 'bankConnections'];
     }
 
+    // Abonnement Web Push (PushSubscription.toJSON()), au nom de son auteur.
+    function validSubscription() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['memberId', 'endpoint', 'p256dh', 'auth', 'createdAt'])
+        && d.memberId == request.auth.uid
+        && d.endpoint is string && d.endpoint.size() <= 2048 && d.endpoint.matches('^https://.+')
+        && d.p256dh is string && d.p256dh.size() <= 200
+        && d.auth is string && d.auth.size() <= 100
+        && d.createdAt == request.time;
+    }
+
     // Classement : une catégorie ou une charge (avec son identifiant), ou ignorée.
     function validTarget(target) {
       return target is map
@@ -106,6 +117,17 @@ service cloud.firestore {
                'mealVoucherCategoryId', 'mealVoucherCards', 'transfers', 'loanPayment', 'review'])
           && request.resource.data.review is map;
         allow delete: if isMember(hid) && collection == 'months';
+      }
+
+      // Abonnement aux notifications d'un téléphone : chaque membre ne lit, n'écrit
+      // et ne supprime que les siens. Le service de synchronisation les lit tous.
+      match /pushSubscriptions/{subscriptionId} {
+        allow get: if isMember(hid) && resource.data.memberId == request.auth.uid;
+        allow create: if isMember(hid) && validSubscription();
+        allow update: if isMember(hid) && resource.data.memberId == request.auth.uid
+          && validSubscription();
+        allow delete: if isMember(hid)
+          && (resource == null || resource.data.memberId == request.auth.uid);
       }
     }
 

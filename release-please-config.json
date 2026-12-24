@@ -4,7 +4,6 @@
     ".": {
       "release-type": "node",
       "package-name": "budgetmanager",
-      "release-as": "1.0.0",
       "initial-version": "0.2.0",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": false,

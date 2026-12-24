@@ -198,6 +198,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
   * catégories du mois au-delà du budget ;
   * autorisation bancaire expirée, ou qui expire dans les 7 jours.
 * Chaque rappel peut être masqué, pour les deux membres, et réaffiché. Un rappel masqué revient si sa raison change : nouvelle opération à classer, catégorie de plus au-delà du budget, autre mois, nouvelle autorisation bancaire.
+* Chaque membre peut recevoir les rappels en notifications sur son téléphone (Réglages → Notifications). Un rappel n'est notifié qu'une fois, après une synchronisation du compte joint ; un rappel masqué ne l'est pas. Les notifications ne contiennent aucun montant.
 
 ## 6. Modèle de données (logique)
 

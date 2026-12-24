@@ -13,6 +13,7 @@ import {
   getDoc,
   getDocs,
   query,
+  serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
@@ -337,6 +338,49 @@ describe('invitation', () => {
   });
 });
 
+describe('abonnements aux notifications', () => {
+  const subscription = (memberId: string, over: Record<string, unknown> = {}) => ({
+    memberId,
+    endpoint: 'https://push.example/abc',
+    p256dh: 'BCVx',
+    auth: 'BTBZ',
+    createdAt: serverTimestamp(),
+    ...over,
+  });
+  const path = (uid: string, id = 'tel') =>
+    doc(as(uid), 'households', HID, 'pushSubscriptions', id);
+
+  it('chaque membre enregistre, relit et supprime le sien', async () => {
+    await assertSucceeds(setDoc(path(W), subscription(W)));
+    await assertSucceeds(getDoc(path(W)));
+    await assertSucceeds(setDoc(path(W), subscription(W, { auth: 'neuf' })));
+    await assertSucceeds(deleteDoc(path(W)));
+    // Déjà supprimé : sans effet, sans erreur.
+    await assertSucceeds(deleteDoc(path(W)));
+  });
+
+  it('le conjoint ne voit ni ne touche celui de l’autre', async () => {
+    await assertSucceeds(setDoc(path(W), subscription(W)));
+    await assertFails(getDoc(path(L)));
+    await assertFails(getDocs(collection(as(L), 'households', HID, 'pushSubscriptions')));
+    await assertFails(setDoc(path(L), subscription(L)));
+    await assertFails(deleteDoc(path(L)));
+  });
+
+  it('refuse un abonnement au nom d’un autre, mal formé, ou hors du foyer', async () => {
+    await assertFails(setDoc(path(W), subscription(L)));
+    await assertFails(setDoc(path(W), subscription(W, { endpoint: 'http://push.example/a' })));
+    await assertFails(setDoc(path(W), subscription(W, { extra: true })));
+    await assertFails(setDoc(path(W), subscription(W, { createdAt: Timestamp.now() })));
+    await assertFails(
+      setDoc(
+        doc(as(STRANGER), 'households', HID, 'pushSubscriptions', 'x'),
+        subscription(STRANGER),
+      ),
+    );
+  });
+});
+
 describe('autres chemins', () => {
   it('sont refusés par défaut', async () => {
     await assertFails(setDoc(doc(as(W), 'users', W), { a: 1 }));
@@ -345,6 +389,8 @@ describe('autres chemins', () => {
   it('protègent la session bancaire, réservée au service de synchronisation', async () => {
     await assertFails(getDoc(doc(as(W), 'bankSessions', HID)));
     await assertFails(setDoc(doc(as(W), 'bankSessions', HID), { sessionId: 'x' }));
+    // Rappels déjà notifiés : réservés au service de synchronisation.
+    await assertFails(getDoc(doc(as(W), 'pushStates', HID)));
     await assertFails(getDoc(doc(as(W), 'bankStates', 'etat')));
     await assertFails(setDoc(doc(as(W), 'bankStates', 'etat'), { hid: HID }));
   });

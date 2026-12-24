@@ -191,6 +191,12 @@ export const COLLECTIONS = {
   months: 'months',
 } as const;
 
+/**
+ * Abonnements aux notifications des téléphones du foyer, à part : chacun ne
+ * lit que les siens ; la reprise des données ne les concerne pas.
+ */
+export const PUSH_SUBSCRIPTIONS = 'pushSubscriptions';
+
 /** Identifiants des documents datés ou mensuels. */
 export const docIds = {
   householdSettings: (s: Dated<HouseholdSettings>) => s.from,

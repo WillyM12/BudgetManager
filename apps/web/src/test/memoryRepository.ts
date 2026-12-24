@@ -23,6 +23,7 @@ import {
   type HouseholdData,
   type Invitation,
   type MemberProfile,
+  type PushSubscriptionData,
   type Repository,
 } from '../data/model';
 
@@ -95,6 +96,19 @@ export class MemoryRepository implements Repository {
     this.data.set(id, { ...EMPTY_DATA, categories });
     this.notify();
     return Promise.resolve(id);
+  }
+
+  /** Abonnements aux notifications, par adresse d'envoi. */
+  pushSubscriptions = new Map<string, PushSubscriptionData & { hid: string; uid: string }>();
+
+  savePushSubscription(hid: string, uid: string, subscription: PushSubscriptionData) {
+    this.pushSubscriptions.set(subscription.endpoint, { ...subscription, hid, uid });
+    return Promise.resolve();
+  }
+
+  deletePushSubscription(_hid: string, endpoint: string) {
+    this.pushSubscriptions.delete(endpoint);
+    return Promise.resolve();
   }
 
   setAlertsDismissed(hid: string, keys: readonly string[], dismissed: boolean) {

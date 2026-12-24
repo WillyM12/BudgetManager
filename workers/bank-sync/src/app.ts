@@ -14,7 +14,9 @@ import {
   verifyFirebaseIdToken,
   type Fetch,
 } from './google.ts';
+import { notifyHousehold } from './notify.ts';
 import { connectionPath, sessionPath, syncHousehold } from './sync.ts';
+import type { VapidKeys } from './webpush.ts';
 
 export interface Env {
   /** Identifiant de l'application Enable Banking (UUID). */
@@ -31,6 +33,10 @@ export interface Env {
   readonly FIREBASE_SERVICE_ACCOUNT: string;
   /** Adresse de l'appli : retour après autorisation, origine autorisée (CORS). */
   readonly APP_URL: string;
+  /** Clés VAPID des notifications (scripts/src/vapid-keys.ts) ; absentes : pas de notification. */
+  readonly VAPID_PUBLIC_KEY?: string;
+  /** Secret. */
+  readonly VAPID_PRIVATE_KEY?: string;
 }
 
 export interface Deps {
@@ -239,14 +245,26 @@ export async function handleRequest(
 }
 
 /** Tâche planifiée : chaque foyer connecté, l'un après l'autre, et ménage des demandes abandonnées. */
+function vapidKeys(env: Env): VapidKeys | null {
+  const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env;
+  return publicKey && privateKey ? { publicKey, privateKey, subject: env.APP_URL } : null;
+}
+
 export async function syncAll(deps: Deps): Promise<void> {
   for (const { id, data } of await deps.db.list('bankStates')) {
     const created = typeof data.createdAt === 'string' ? Date.parse(data.createdAt) : 0;
     if (deps.now() - created > STATE_TTL) await deps.db.remove(`bankStates/${id}`);
   }
+  const vapid = vapidKeys(deps.env);
   for (const { id } of await deps.db.list('bankSessions')) {
     await syncHousehold(deps, id).catch((e: unknown) => {
       console.error(`Foyer ${id} :`, e);
     });
+    // Même après un échec : l'autorisation bancaire expirée est justement à rappeler.
+    if (vapid) {
+      await notifyHousehold({ ...deps, vapid }, id).catch((e: unknown) => {
+        console.error(`Foyer ${id}, notifications :`, e);
+      });
+    }
   }
 }

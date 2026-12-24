@@ -14,4 +14,6 @@ interface ImportMetaEnv {
   readonly VITE_ENV_LABEL?: string;
   /** Adresse du service de synchronisation bancaire ; absente : pas de synchronisation. */
   readonly VITE_BANK_SYNC_URL?: string;
+  /** Clé publique VAPID des notifications ; absente : notifications indisponibles. */
+  readonly VITE_VAPID_PUBLIC_KEY?: string;
 }

@@ -94,6 +94,7 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ env.FIREBASE_APP_ID }}
           VITE_ENV_LABEL: ${{ inputs.environment != 'production' && 'Recette' || '' }}
           VITE_BANK_SYNC_URL: ${{ vars.BANK_SYNC_URL }}
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
 
       # 4. Règles et index, puis appli
       - name: Déployer règles, index et hébergement
@@ -119,6 +120,9 @@ jobs:
           EB_ACCOUNT_IBAN: ${{ secrets.EB_ACCOUNT_IBAN }}
           EB_PRIVATE_KEY: ${{ secrets.EB_PRIVATE_KEY }}
           BANK_SYNC_SERVICE_ACCOUNT: ${{ secrets.BANK_SYNC_SERVICE_ACCOUNT }}
+          # Notifications, facultatives : clés VAPID (scripts/src/vapid-keys.ts).
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
         run: |
           for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID EB_ASPSP_NAME EB_ASPSP_COUNTRY EB_PRIVATE_KEY BANK_SYNC_SERVICE_ACCOUNT; do
             if [ -z "${!v}" ]; then echo "::error::$v manquant pour $TARGET (voir docs/03-mise-en-place.md)."; exit 1; fi
@@ -127,6 +131,9 @@ jobs:
           if [ "$TARGET" = production ] && [ -z "$EB_ACCOUNT_IBAN" ]; then
             echo "::error::Secret EB_ACCOUNT_IBAN manquant pour la production."; exit 1
           fi
+          if [ -n "$VAPID_PUBLIC_KEY" ] && [ -z "$VAPID_PRIVATE_KEY" ]; then
+            echo "::error::Secret VAPID_PRIVATE_KEY manquant : la variable VAPID_PUBLIC_KEY est définie."; exit 1
+          fi
           umask 077
           node -e '
             const e = process.env;
@@ -134,6 +141,7 @@ jobs:
               EB_APP_ID: e.EB_APP_ID, EB_ASPSP_NAME: e.EB_ASPSP_NAME, EB_ASPSP_COUNTRY: e.EB_ASPSP_COUNTRY, EB_ACCOUNT_IBAN: e.EB_ACCOUNT_IBAN || "",
               EB_PRIVATE_KEY: e.EB_PRIVATE_KEY, FIREBASE_SERVICE_ACCOUNT: e.BANK_SYNC_SERVICE_ACCOUNT,
               FIREBASE_PROJECT_ID: e.FIREBASE_PROJECT_ID, APP_URL: `https://${e.FIREBASE_PROJECT_ID}.web.app`,
+              VAPID_PUBLIC_KEY: e.VAPID_PUBLIC_KEY || "", VAPID_PRIVATE_KEY: e.VAPID_PRIVATE_KEY || "",
             }));' > "$RUNNER_TEMP/worker-secrets.json"
           pnpm exec wrangler deploy --name "$WORKER_NAME"
           pnpm exec wrangler secret bulk "$RUNNER_TEMP/worker-secrets.json" --name "$WORKER_NAME"

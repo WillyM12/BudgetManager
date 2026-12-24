@@ -13,6 +13,7 @@ import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
 import { useMonth } from '../app/MonthContext';
 import { useLineOperations, useMonthReview } from '../app/review';
+import { IgnoredOperations } from '../app/IgnoredOperations';
 import { ReviewLines } from '../app/ReviewLines';
 import { useRepository } from '../app/RepositoryContext';
 import { Link, useRouter } from '../app/router';
@@ -197,6 +198,7 @@ function ReviewCard() {
           : `${String(review.overCount)} catégorie${review.overCount > 1 ? 's' : ''} au-delà du budget.`}
       </p>
       {review.lines.length > 0 && <ReviewLines lines={review.lines} operations={operations} />}
+      {review.ignored > 0 && <IgnoredOperations month={month} total={review.ignored} />}
       <Link to="/bilan" className={ui.secondary}>
         Voir le bilan complet
       </Link>

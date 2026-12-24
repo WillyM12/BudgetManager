@@ -7,7 +7,7 @@
 import type { BankTransaction } from './bank.ts';
 import type { DocData } from './documents.ts';
 import type { Category, Charge } from './model.ts';
-import { addMonths, isMonthKey, type MonthKey } from './month.ts';
+import { isMonthKey, type MonthKey } from './month.ts';
 import type { LoanReview, MonthReview, ReviewLine, ReviewStatus, YearlyPayment } from './review.ts';
 
 /** Carte de tickets restaurant d'un membre sur le mois. */
@@ -81,17 +81,6 @@ export function jointBalanceAt(
     else if (date > balance.date && date <= end) total += cents(amount);
   }
   return total / 100;
-}
-
-/** Soldes de départ des cartes : ceux de fin du mois précédent clôturé. */
-export function previousCardBalances(
-  closings: readonly MonthClosing[],
-  month: MonthKey,
-): Readonly<Record<string, number>> {
-  const previous = closings.find((c) => c.month === addMonths(month, -1));
-  return Object.fromEntries(
-    Object.entries(previous?.mealVoucherCards ?? {}).map(([uid, card]) => [uid, card.endBalance]),
-  );
 }
 
 // Format en base : le bilan est stocké tel quel, catégories et charges réduites

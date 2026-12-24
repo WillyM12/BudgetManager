@@ -1,18 +1,11 @@
-import {
-  addMonths,
-  formatEuro,
-  formatMonth,
-  mealVouchersUsed,
-  parseAmount,
-  type MealVoucherCard,
-  type MonthKey,
-} from '@budget/core';
+import { addMonths, formatEuro, formatMonth, mealVouchersUsed, type MonthKey } from '@budget/core';
 import { useState, type SyntheticEvent } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { monthEndText, useClosing } from '../app/closing';
 import { useHousehold } from '../app/HouseholdContext';
+import { useMonth } from '../app/MonthContext';
 import { useRepository } from '../app/RepositoryContext';
-import { TextField } from '../app/TextField';
+import { useRouter } from '../app/router';
 import ui from '../app/ui.module.css';
 
 const longDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
@@ -39,50 +32,22 @@ function CloseForm({ month, toClassify }: { month: MonthKey; toClassify: number 
   const { state } = useAuth();
   const uid = state.status === 'signedIn' ? state.user.uid : null;
   const { household, data } = useHousehold();
+  const { setMonth } = useMonth();
+  const { navigate } = useRouter();
   const { cards, jointBalance, defaultCategoryId, build } = useClosing(month);
-  const [ends, setEnds] = useState<Record<string, string>>({});
-  const [starts, setStarts] = useState<Record<string, string>>({});
   const [categoryId, setCategoryId] = useState(defaultCategoryId ?? '');
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const end = monthEndText(month);
   const categories = data.categories
     .filter((c) => !c.archived)
     .toSorted((a, b) => a.order - b.order);
-
-  // Cartes saisies ; `null` tant qu'un solde manque ou est invalide.
-  const entered = (): Record<string, MealVoucherCard | null> =>
-    Object.fromEntries(
-      cards.map(({ member, received, startBalance }) => {
-        const endBalance = parseAmount(ends[member.id] ?? '');
-        const start = startBalance ?? parseAmount(starts[member.id] ?? '0');
-        return [
-          member.id,
-          endBalance === null || endBalance < 0 || start === null || start < 0
-            ? null
-            : { startBalance: start, received, endBalance },
-        ];
-      }),
-    );
-  const used = Object.values(entered())
-    .filter((c): c is MealVoucherCard => c !== null)
-    .reduce((sum, c) => sum + mealVouchersUsed(c), 0);
+  const used = cards.reduce((sum, { card }) => sum + (card ? mealVouchersUsed(card) : 0), 0);
+  // Un solde manquant ou incohérent se corrige dans Revenus avant de clôturer.
+  const blocked = cards.some(({ card }) => !card || mealVouchersUsed(card) < 0);
 
   function handleSubmit(event: SyntheticEvent) {
     event.preventDefault();
-    const values = entered();
-    const next: Record<string, string> = {};
-    for (const { member } of cards) {
-      const card = values[member.id];
-      if (!card) next[member.id] = 'Solde attendu, en euros.';
-      else if (mealVouchersUsed(card) < 0)
-        next[member.id] = 'Plus que les TR disponibles : vérifiez les soldes.';
-    }
-    setErrors(next);
-    if (Object.keys(next).length > 0 || !uid) return;
+    if (blocked || !uid) return;
     const closing = build({
-      cards: Object.fromEntries(
-        Object.entries(values).filter((e): e is [string, MealVoucherCard] => e[1] !== null),
-      ),
       categoryId: cards.length > 0 ? categoryId || null : null,
       closedBy: uid,
     });
@@ -112,31 +77,38 @@ function CloseForm({ month, toClassify }: { month: MonthKey; toClassify: number 
         </p>
       )}
       <form className={ui.stack} onSubmit={handleSubmit} noValidate aria-label="Clôture du mois">
-        {cards.map(({ member, received, startBalance }) => (
-          <div key={member.id} className={ui.stack}>
-            <TextField
-              label={`Solde de la carte TR de ${member.name} au ${end} (€)`}
-              value={ends[member.id] ?? ''}
-              onChange={(value) => {
-                setEnds({ ...ends, [member.id]: value });
-              }}
-              error={errors[member.id]}
-              inputMode="decimal"
-            />
-            {startBalance === null && (
-              <TextField
-                label={`Solde de la carte de ${member.name} au début du mois (€)`}
-                value={starts[member.id] ?? '0'}
-                onChange={(value) => {
-                  setStarts({ ...starts, [member.id]: value });
-                }}
-                inputMode="decimal"
-              />
+        {cards.map(({ member, card }) => (
+          <div key={member.id} className={ui.stack} style={{ gap: 4 }}>
+            <div className={ui.row}>
+              <span>Tickets restaurant de {member.name}</span>
+              {card && <span className={ui.amount}>{formatEuro(mealVouchersUsed(card))}</span>}
+            </div>
+            {card ? (
+              <p className={mealVouchersUsed(card) < 0 ? ui.error : ui.sub} style={{ margin: 0 }}>
+                {mealVouchersUsed(card) < 0
+                  ? 'Le solde de fin de mois dépasse les TR disponibles : vérifiez les revenus. '
+                  : ''}
+                Solde au début du mois {formatEuro(card.startBalance)} + reçus{' '}
+                {formatEuro(card.received)} − solde au {end} {formatEuro(card.endBalance)}
+              </p>
+            ) : (
+              <p className={ui.error} style={{ margin: 0 }}>
+                Le solde de sa carte au {end} n’est pas encore saisi avec ses revenus.
+              </p>
             )}
-            <p className={ui.sub} style={{ margin: 0 }}>
-              Reçus pour ce mois : {formatEuro(received)}
-              {startBalance !== null && ` · solde au début du mois : ${formatEuro(startBalance)}`}
-            </p>
+            {(!card || mealVouchersUsed(card) < 0) && (
+              <button
+                type="button"
+                className={ui.secondary}
+                onClick={() => {
+                  // Les revenus de ce mois servent au budget du mois suivant.
+                  setMonth(addMonths(month, 1));
+                  navigate('/revenus');
+                }}
+              >
+                Saisir les revenus de {formatMonth(month)}
+              </button>
+            )}
           </div>
         ))}
         {cards.length > 0 && (
@@ -162,7 +134,7 @@ function CloseForm({ month, toClassify }: { month: MonthKey; toClassify: number 
             </div>
           </>
         )}
-        <button type="submit" className={ui.primary}>
+        <button type="submit" className={ui.primary} disabled={blocked}>
           Clôturer le mois
         </button>
       </form>

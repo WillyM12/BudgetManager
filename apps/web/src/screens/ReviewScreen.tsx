@@ -41,6 +41,9 @@ export function ReviewScreen() {
       </Hero>
 
       <ClosingCard month={month} toClassify={review.toClassify.count} />
+      <Link to="/historique" className={ui.link}>
+        Historique des mois clôturés
+      </Link>
 
       <section className={ui.card} aria-labelledby="categories">
         <h2 id="categories" className={ui.label}>

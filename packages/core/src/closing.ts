@@ -83,6 +83,46 @@ export function jointBalanceAt(
   return total / 100;
 }
 
+/** Verdict d'un mois clôturé : sa dépense face au prévu. */
+export interface MonthVerdict {
+  readonly month: MonthKey;
+  readonly status: 'ok' | 'over';
+  readonly spent: number;
+  readonly planned: number;
+  /** Prévu − dépensé : positif s'il reste du budget, négatif s'il est dépassé. */
+  readonly margin: number;
+  readonly mealVouchers: number;
+  readonly overCount: number;
+}
+
+export function monthVerdict(closing: MonthClosing): MonthVerdict {
+  const { spent, planned, mealVouchers, overCount } = closing.review;
+  const margin = (Math.round(planned * 100) - Math.round(spent * 100)) / 100;
+  return {
+    month: closing.month,
+    status: margin < 0 ? 'over' : 'ok',
+    spent,
+    planned,
+    margin,
+    mealVouchers,
+    overCount,
+  };
+}
+
+/** Historique : les mois clôturés, du plus récent au plus ancien, et leur bilan. */
+export function history(closings: readonly MonthClosing[]): {
+  readonly months: readonly MonthVerdict[];
+  readonly ok: number;
+  readonly over: number;
+  /** Somme des marges : ce qui reste (ou manque) sur l'ensemble des mois. */
+  readonly margin: number;
+} {
+  const months = closings.toSorted((a, b) => b.month.localeCompare(a.month)).map(monthVerdict);
+  const ok = months.filter((m) => m.status === 'ok').length;
+  const margin = months.reduce((sum, m) => sum + Math.round(m.margin * 100), 0) / 100;
+  return { months, ok, over: months.length - ok, margin };
+}
+
 // Format en base : le bilan est stocké tel quel, catégories et charges réduites
 // à leur identifiant et leur nom (elles peuvent changer ou disparaître ensuite).
 

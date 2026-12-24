@@ -9,6 +9,7 @@ import { ChargesScreen } from './screens/ChargesScreen';
 import { ClassifyScreen } from './screens/ClassifyScreen';
 import { DetailScreen } from './screens/DetailScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
+import { HistoryScreen } from './screens/HistoryScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { HousePaymentScreen, HouseScreen } from './screens/HouseScreen';
 import { IncomesScreen } from './screens/IncomesScreen';
@@ -59,7 +60,7 @@ function HouseholdGate({ uid, defaultName }: { uid: string; defaultName: string 
 function Routes({ uid }: { uid: string }) {
   const { path, params, navigate } = useRouter();
   const known =
-    /^\/(operations(\/[\w-]+)?|charges(\/[\w-]+)?|maison(\/[\w-]+)?|revenus|detail|bilan|reglages)?$/.test(
+    /^\/(operations(\/[\w-]+)?|charges(\/[\w-]+)?|maison(\/[\w-]+)?|revenus|detail|bilan|historique|reglages)?$/.test(
       path,
     );
 
@@ -82,6 +83,7 @@ function Routes({ uid }: { uid: string }) {
   if (path === '/revenus') return <IncomesScreen />;
   if (path === '/detail') return <DetailScreen />;
   if (path === '/bilan') return <ReviewScreen />;
+  if (path === '/historique') return <HistoryScreen />;
   if (path === '/reglages') return <SettingsScreen uid={uid} />;
   return <HomeScreen />;
 }

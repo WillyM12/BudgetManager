@@ -1,30 +1,44 @@
-/* Jetons de design (repris de la maquette) */
+@import './fonts.css';
+
+/* Jetons de design : charte « Clair », sauge, rose et olive sur fond crème. */
 :root {
-  --color-bg: #f2f3f5;
+  --color-bg: #f5f4ee;
   --color-surface: #ffffff;
-  --color-ink: #1b1f27;
-  --color-muted: #5b6170;
-  --color-border: #d5d8de;
-  --color-subtle: #e4e6ea;
-  --color-accent: #0f766e;
-  --color-accent-tint: #e8f3f1;
-  --color-accent-strong: #0f5e57;
-  --color-warning: #b3400f;
-  --color-warning-tint: #fdf0e8;
+  --color-ink: #2b2b24;
+  --color-muted: #6b6b5d;
+  --color-border: #dcdbcf;
+  --color-subtle: #e9e8df;
+  /* Sauge : #688662 pour les aplats, sauge foncé pour le texte et les boutons (5,9:1). */
+  --color-sage: #688662;
+  --color-accent: #4f6b4a;
+  --color-accent-tint: #e6ece2;
+  --color-accent-strong: #3d5539;
+  /* Rose : toujours avec un texte foncé. */
+  --color-pink: #ffbcd9;
+  --color-pink-tint: #ffe8f1;
+  --color-pink-ink: #8c3a60;
+  --color-warning: #8c3a60;
+  --color-warning-tint: #ffe8f1;
   /* Statuts du bilan : toujours accompagnés d'un libellé. */
-  --color-status-ok: #0f766e;
-  --color-status-ok-tint: #e8f3f1;
-  --color-status-caution: #a15c07;
-  --color-status-caution-fill: #d97706;
-  --color-status-caution-tint: #fef3c7;
-  --color-status-over: #b42318;
-  --color-status-over-tint: #fdecea;
-  --color-member-1: #1d4ed8;
-  --color-member-1-tint: #eef3fd;
-  --color-member-2: #9a3412;
-  --color-member-2-tint: #fdf1ea;
-  --color-focus: #2563eb;
-  --color-danger: #b42318;
+  --color-status-ok: #3d5539;
+  --color-status-ok-fill: #688662;
+  --color-status-ok-tint: #e6ece2;
+  --color-status-caution: #8a6512;
+  --color-status-caution-fill: #c9a94b;
+  --color-status-caution-tint: #f6edd3;
+  --color-status-over: #a3416e;
+  --color-status-over-fill: #d0628f;
+  --color-status-over-tint: #ffe8f1;
+  --color-member-1: #4f6b4a;
+  --color-member-1-tint: #e6ece2;
+  --color-member-2: #a3416e;
+  --color-member-2-tint: #ffe8f1;
+  --color-focus: #4f6b4a;
+  --color-danger: #a13a3a;
+
+  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -33,18 +47,14 @@
   --space-5: 24px;
   --space-6: 40px;
 
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 5%), 0 4px 14px rgb(0 0 0 / 4%);
-  --shadow-lg: 0 8px 24px rgb(0 0 0 / 18%);
+  --radius-md: 14px;
+  --radius-lg: 24px;
+  --radius-xl: 28px;
+  --shadow-sm: 0 1px 3px rgb(43 43 36 / 6%), 0 6px 18px rgb(43 43 36 / 4%);
+  --shadow-lg: 0 10px 28px rgb(43 43 36 / 16%);
 
   color-scheme: light;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.5;
   color: var(--color-ink);
@@ -70,4 +80,40 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Animations : entrée des cartes en cascade, jauges qui se remplissent. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
 }

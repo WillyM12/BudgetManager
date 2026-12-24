@@ -30,8 +30,10 @@
 
 .title {
   margin: 0;
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .avatars {
@@ -55,10 +57,31 @@
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
-  padding: var(--space-1) var(--space-4) calc(96px + env(safe-area-inset-bottom));
+  padding: var(--space-1) var(--space-4) calc(110px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 14px;
+}
+
+/* Les cartes de l'écran montent en cascade à l'arrivée. */
+.main > * {
+  animation: rise 0.6s var(--ease-out) both;
+}
+
+.main > :nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.main > :nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+.main > :nth-child(4) {
+  animation-delay: 0.18s;
+}
+
+.main > :nth-child(n + 5) {
+  animation-delay: 0.24s;
 }
 
 .months {
@@ -70,7 +93,8 @@
 .monthName {
   flex: 1;
   text-align: center;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 600;
   font-size: 17px;
 }
 
@@ -87,13 +111,18 @@
   min-height: 32px;
 }
 
+/* Barre de navigation flottante, en pilule olive foncé. */
 .nav {
   position: fixed;
-  inset: auto 0 0;
+  inset: auto 10px calc(10px + env(safe-area-inset-bottom));
+  max-width: 700px;
+  margin: 0 auto;
   display: flex;
-  background: var(--color-surface);
-  border-top: 1px solid var(--color-subtle);
-  padding: 6px 4px calc(10px + env(safe-area-inset-bottom));
+  gap: 2px;
+  background: var(--color-ink);
+  border-radius: 24px;
+  padding: 6px;
+  box-shadow: var(--shadow-lg);
   z-index: 10;
 }
 
@@ -106,26 +135,47 @@
   min-width: 0;
   min-height: 48px;
   padding: 6px 0;
+  border-radius: 18px;
   font-size: 11px;
   letter-spacing: -0.01em;
   font-weight: 600;
-  color: #6b7180;
+  color: #c9c9bb;
   text-decoration: none;
+  transition:
+    background 0.25s var(--ease-out),
+    color 0.25s;
 }
 
 .navLink[aria-current='page'] {
-  color: var(--color-accent);
+  background: var(--color-pink);
+  color: var(--color-ink);
 }
 
-/* Petits téléphones : libellés plus serrés, puis icônes seules (le nom reste lu). */
-@media (max-width: 379px) {
+.navLink:focus-visible {
+  outline-color: var(--color-pink);
+}
+
+/* Téléphones : sept onglets, libellés plus serrés, puis icônes seules (le nom reste lu). */
+@media (max-width: 429px) {
+  .nav {
+    inset-inline: 6px;
+    padding: 5px 4px;
+    gap: 0;
+  }
+
   .navLink {
     font-size: 10px;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
   }
 }
 
-@media (max-width: 339px) {
+@media (max-width: 359px) {
+  .navLink {
+    font-size: 9px;
+  }
+}
+
+@media (max-width: 329px) {
   .navLabel {
     position: absolute;
     width: 1px;
@@ -143,13 +193,13 @@
   }
 
   .nav {
-    inset: 0 auto 0 0;
-    width: 220px;
+    inset: 12px auto 12px 12px;
+    width: 196px;
+    max-width: none;
+    margin: 0;
     flex-direction: column;
     gap: var(--space-1);
-    padding: var(--space-5) var(--space-3);
-    border-top: 0;
-    border-right: 1px solid var(--color-subtle);
+    padding: var(--space-4) var(--space-2);
   }
 
   .navLink {
@@ -157,12 +207,8 @@
     flex-direction: row;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-3);
-    border-radius: 10px;
+    border-radius: 14px;
     font-size: 15px;
-  }
-
-  .navLink[aria-current='page'] {
-    background: var(--color-accent-tint);
   }
 
   .main {

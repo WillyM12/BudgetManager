@@ -4,7 +4,7 @@
  */
 import { base64url, signJwt } from './jwt.ts';
 import { fromFields, toFields, type Data } from './firestore.ts';
-import type { EbSession, EbTransaction } from './enablebanking.ts';
+import type { EbBalance, EbSession, EbTransaction } from './enablebanking.ts';
 
 export const PROJECT = 'demo-projet';
 export const NOW = Date.parse('2026-12-22T10:00:00Z');
@@ -46,6 +46,8 @@ export async function firebaseToken(
 export interface FakeBank {
   session?: EbSession;
   transactions?: EbTransaction[][];
+  /** Soldes du compte ; « erreur » : la banque refuse de les donner. */
+  balances?: EbBalance[] | 'erreur';
   error?: { status: number; body: string };
 }
 
@@ -124,6 +126,10 @@ export function fakeServer(firebaseJwk: JsonWebKey, bank: FakeBank = {}) {
       }
       if (url.pathname === '/auth') return reply({ url: 'https://banque.example/autoriser?x=1' });
       if (url.pathname === '/sessions') return reply(bank.session);
+      if (url.pathname.endsWith('/balances')) {
+        if (bank.balances === 'erreur') return reply({ error: 'indisponible' }, 503);
+        return reply(bank.balances === undefined ? {} : { balances: bank.balances });
+      }
       if (url.pathname.endsWith('/transactions')) {
         const pages = bank.transactions ?? [[]];
         const page = Number(url.searchParams.get('continuation_key') ?? 0);

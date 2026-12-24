@@ -39,6 +39,11 @@ function Line({ line }: { line: ReviewLine }) {
       <div className={styles.foot}>
         <p className={styles.status} style={{ margin: 0 }}>
           {statusText(line)}
+          {line.mealVouchers ? (
+            <span className={styles.vouchers}>
+              dont {formatEuro(line.mealVouchers)} en tickets restaurant
+            </span>
+          ) : null}
         </p>
         <span className={styles.badge}>{BADGE[line.status].text}</span>
       </div>

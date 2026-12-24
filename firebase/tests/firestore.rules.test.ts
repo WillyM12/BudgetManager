@@ -198,14 +198,41 @@ describe('opérations bancaires', () => {
 });
 
 describe('mois clôturés', () => {
-  it('peuvent être créés mais plus modifiés ni supprimés', async () => {
-    await assertSucceeds(
-      setDoc(doc(as(W), 'households', HID, 'months', '2026-12'), { closed: true }),
+  const closing = (closedBy: string) => ({
+    closedAt: '2027-01-02T08:00:00.000Z',
+    closedBy,
+    jointBalance: 812.4,
+    mealVoucherCategoryId: 'vie',
+    mealVoucherCards: {},
+    transfers: {},
+    loanPayment: 900,
+    review: { lines: [] },
+  });
+
+  it('sont créés par le membre qui clôture, puis figés', async () => {
+    await assertSucceeds(setDoc(doc(as(W), 'households', HID, 'months', '2026-12'), closing(W)));
+    // Au nom de l'autre, avec un champ inconnu, sans bilan ou hors format de mois : refusé.
+    await assertFails(setDoc(doc(as(W), 'households', HID, 'months', '2027-01'), closing(L)));
+    await assertFails(
+      setDoc(doc(as(W), 'households', HID, 'months', '2027-01'), { ...closing(W), autre: 1 }),
     );
+    await assertFails(
+      setDoc(doc(as(W), 'households', HID, 'months', '2027-01'), { ...closing(W), review: 1 }),
+    );
+    await assertFails(setDoc(doc(as(W), 'households', HID, 'months', 'janvier'), closing(W)));
+    await assertFails(
+      setDoc(doc(as(STRANGER), 'households', HID, 'months', '2027-01'), closing(STRANGER)),
+    );
+
     const closed = doc(as(W), 'households', HID, 'months', '2026-11');
     await assertSucceeds(getDoc(closed));
-    await assertFails(setDoc(closed, { closed: false }));
-    await assertFails(deleteDoc(closed));
+    await assertFails(setDoc(closed, closing(W)));
+    await assertFails(getDoc(doc(as(STRANGER), 'households', HID, 'months', '2026-11')));
+  });
+
+  it('se rouvrent par un membre en supprimant le document', async () => {
+    await assertFails(deleteDoc(doc(as(STRANGER), 'households', HID, 'months', '2026-11')));
+    await assertSucceeds(deleteDoc(doc(as(L), 'households', HID, 'months', '2026-11')));
   });
 });
 

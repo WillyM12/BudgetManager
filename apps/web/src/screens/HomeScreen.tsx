@@ -1,4 +1,10 @@
-import { formatEuro, memberTransfers, type MemberTransfers } from '@budget/core';
+import {
+  addMonths,
+  formatEuro,
+  formatMonth,
+  memberTransfers,
+  type MemberTransfers,
+} from '@budget/core';
 import { monthAlerts, visibleAlerts, type AlertView } from '../app/alerts';
 import { useMonthBudget, type MonthBudget } from '../app/budget';
 import { useClassified } from '../app/classification';
@@ -9,7 +15,7 @@ import { useMonth } from '../app/MonthContext';
 import { useMonthReview } from '../app/review';
 import { ReviewLines } from '../app/ReviewLines';
 import { useRepository } from '../app/RepositoryContext';
-import { Link } from '../app/router';
+import { Link, useRouter } from '../app/router';
 import { Avatar, Hero, IconBadge, MemberSplit } from '../app/Visuals';
 import visuals from '../app/Visuals.module.css';
 import ui from '../app/ui.module.css';
@@ -21,12 +27,49 @@ export function HomeScreen() {
 
   return (
     <Layout title="Budget du mois" kicker="Accueil" withMonth>
+      <CloseReminder />
       {budget.status === 'ready' ? (
         <ReadyHome budget={budget} members={members} />
       ) : (
         <SetupCard budget={budget} members={members} />
       )}
     </Layout>
+  );
+}
+
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Rappel de clôture du mois écoulé, tant qu'il a des opérations et n'est pas clôturé. */
+function CloseReminder() {
+  const { month, currentMonth, setMonth } = useMonth();
+  const { data } = useHousehold();
+  const { navigate } = useRouter();
+  const previous = addMonths(currentMonth, -1);
+  if (
+    month !== currentMonth ||
+    data.months.some((m) => m.month === previous) ||
+    !data.transactions.some((t) => t.date.startsWith(`${previous}-`))
+  )
+    return null;
+  return (
+    <section className={ui.card} aria-labelledby="a-cloturer">
+      <h2 id="a-cloturer" style={{ margin: 0, fontSize: 16 }}>
+        {capitalized(formatMonth(previous))} n’est pas encore clôturé
+      </h2>
+      <p className={ui.sub} style={{ margin: 0 }}>
+        Figez son bilan, le solde du compte joint et les tickets restaurant dépensés.
+      </p>
+      <button
+        type="button"
+        className={ui.primary}
+        onClick={() => {
+          setMonth(previous);
+          navigate('/bilan');
+        }}
+      >
+        Clôturer {formatMonth(previous)}
+      </button>
+    </section>
   );
 }
 

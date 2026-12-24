@@ -14,6 +14,8 @@ import type {
   HousePayment,
   Income,
   MemberSettings,
+  MonthClosing,
+  MonthKey,
 } from '@budget/core';
 
 export interface MemberProfile {
@@ -49,6 +51,8 @@ export interface HouseholdData {
   readonly bankConnections: readonly BankConnection[];
   /** Règles de classement des opérations. */
   readonly rules: readonly Rule[];
+  /** Mois clôturés, chiffres figés (core/closing.ts). */
+  readonly months: readonly MonthClosing[];
 }
 
 export const EMPTY_DATA: HouseholdData = {
@@ -61,6 +65,7 @@ export const EMPTY_DATA: HouseholdData = {
   transactions: [],
   bankConnections: [],
   rules: [],
+  months: [],
 };
 
 /** Service de synchronisation bancaire (workers/bank-sync). */
@@ -118,6 +123,10 @@ export interface Repository {
   saveRule(hid: string, rule: Rule): Promise<void>;
   deleteRule(hid: string, ruleId: string): Promise<void>;
   /** Classement manuel d'une opération ; `null` le retire (les règles s'appliquent). */
+  /** Clôture un mois : ses chiffres sont figés. */
+  closeMonth(hid: string, closing: MonthClosing): Promise<void>;
+  /** Rouvre un mois clôturé : son calcul redevient vivant. */
+  reopenMonth(hid: string, month: MonthKey): Promise<void>;
   classifyTransaction(
     hid: string,
     transactionId: string,

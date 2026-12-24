@@ -9,6 +9,7 @@ import ui from '../app/ui.module.css';
 import { Hero } from '../app/Visuals';
 import styles from '../app/Review.module.css';
 import { ReviewLines } from '../app/ReviewLines';
+import { ClosingCard } from './ClosingCard';
 
 const plural = (n: number, word: string) => `${String(n)} ${word}${n > 1 ? 's' : ''}`;
 
@@ -25,6 +26,11 @@ export function ReviewScreen() {
   return (
     <Layout title="Bilan du mois" kicker="Compte joint" back="/" withMonth>
       <Hero label="Dépensé ce mois" value={formatEuro(review.spent)} labelledBy="depense">
+        {review.mealVouchers > 0 && (
+          <span style={{ display: 'block' }}>
+            dont {formatEuro(review.mealVouchers)} en tickets restaurant
+          </span>
+        )}
         <span>Prévu : {formatEuro(review.planned)}</span>
         <span>
           {' · '}
@@ -33,6 +39,8 @@ export function ReviewScreen() {
             : `${plural(review.overCount, 'catégorie')} au-delà`}
         </span>
       </Hero>
+
+      <ClosingCard month={month} toClassify={review.toClassify.count} />
 
       <section className={ui.card} aria-labelledby="categories">
         <h2 id="categories" className={ui.label}>

@@ -78,7 +78,7 @@ Règles d'accès :
 * un foyer est créé par un seul membre, lui-même. Le conjoint le rejoint avec un lien d'invitation : le code (20 caractères aléatoires) est le secret partagé, lisible à l'unité mais jamais listable. L'adhésion n'est acceptée que pour un foyer d'un seul membre, avec un code valide et non expiré, en n'ajoutant que soi-même ;
 * `transactions` et `bankConnections` sont écrites par le worker, avec un compte de service. Le client ne modifie d'une opération que son classement manuel (`manual`) ;
 * `bankSessions` et `bankStates` sont inaccessibles au client ;
-* `months/*` ne peut plus être modifié une fois clôturé.
+* `months/*` est créé par le membre qui clôture (`closedBy`), puis jamais modifié ; le supprimer rouvre le mois.
 
 Les règles sont testées automatiquement avec l'émulateur.
 
@@ -96,6 +96,8 @@ Les règles sont testées automatiquement avec l'émulateur.
    Les **prélèvements du prêt immobilier** sont reconnus aux libellés saisis dans les Réglages (`loanPatterns` du foyer), avant les règles du foyer. Ceux du mois M−1 donnent la mensualité du budget de M, à la place de celle des paramètres du foyer, pour le calcul des virements comme pour la page Maison (`assembleMonth`, `loanDebits`). Le bilan leur consacre une ligne : mensualité prévue face aux prélèvements du mois. La mensualité ne se saisit plus : les paramètres du foyer l'affichent en lecture seule, avec son origine ; la valeur enregistrée reste celle des mois sans prélèvement connu.
 
    L'écran **Opérations** se filtre par une recherche dans le libellé (sans accents ni casse) et par statut (pastilles) ; « Plus de filtres » ajoute le sens, la catégorie ou la charge (parts de répartition comprises, le total ne compte que ces parts) et la période (mois affiché ou dates). Les filtres actifs restent visibles en étiquettes effaçables. Ils vivent dans l'adresse (`app/operations.ts`), ce qui les garde au retour du classement.
+
+   La **clôture du mois** (`core/closing.ts`, `months/{AAAA-MM}`) se fait depuis le bilan, à partir du 1er du mois suivant ; l'accueil la rappelle. Elle fige le bilan, les virements attendus et reçus, la mensualité et le solde du compte joint au dernier jour du mois. Ce solde est recalculé à partir du dernier solde lu par la synchronisation (solde comptable de préférence) et des opérations passées depuis. Chaque conjoint qui a des tickets restaurant saisit le solde de sa carte : les TR dépensés (`solde de début + reçus − solde de fin`) s'ajoutent à la catégorie choisie et se voient à part dans le bilan ; le solde de fin devient celui de début du mois suivant. Un mois clôturé affiche son bilan figé ; le rouvrir supprime le document.
 3. **« Actualiser ».** Un appel authentifié avec le jeton Firebase de l'utilisateur, que le worker vérifie. Il est limité par la banque.
 4. **Expiration.** Le consentement dure environ 180 jours. Le worker enregistre la date d'expiration, et l'appli prévient 15 jours avant.
 5. **Secrets du worker** : clé privée Enable Banking, compte de service Firebase. Rien de tout cela n'est dans le dépôt.

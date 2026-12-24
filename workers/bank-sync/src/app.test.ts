@@ -273,6 +273,46 @@ describe('synchronisation', () => {
     });
   });
 
+  it('lit le solde du compte joint, comptable de préférence, sans bloquer la synchronisation', async () => {
+    const joint = 'households/foyer/bankConnections/joint';
+    const s = await connected({
+      transactions: [[tx()]],
+      balances: [
+        { balance_amount: { amount: '1900.00', currency: 'EUR' }, balance_type: 'ITAV' },
+        {
+          balance_amount: { amount: '2310.45', currency: 'EUR' },
+          balance_type: 'CLBD',
+          reference_date: '2026-12-21',
+        },
+      ],
+    });
+    await s.call('/sync', post(await s.token()));
+    expect(s.docs.get(joint)).toMatchObject({ balance: 2310.45, balanceDate: '2026-12-21' });
+
+    // Sans date de référence : celle du jour. Type inconnu : retenu faute de mieux.
+    const t = await connected({
+      balances: [{ balance_amount: { amount: '-12.5', currency: 'EUR' }, balance_type: 'AUTRE' }],
+    });
+    await syncAll(t.deps);
+    expect(t.docs.get(joint)).toMatchObject({ balance: -12.5, balanceDate: '2026-12-22' });
+
+    // Solde absent, illisible ou refusé : la synchronisation passe, l'ancien solde reste.
+    for (const balances of [
+      undefined,
+      [{ balance_amount: { amount: 'n/a', currency: 'EUR' }, balance_type: 'CLBD' }],
+      'erreur' as const,
+    ]) {
+      const u = await connected({ transactions: [[tx()]], ...(balances ? { balances } : {}) });
+      u.docs.set(joint, { ...u.docs.get(joint), balance: 100, balanceDate: '2026-12-01' });
+      await syncAll(u.deps);
+      expect(u.docs.get(joint)).toMatchObject({
+        status: 'active',
+        balance: 100,
+        balanceDate: '2026-12-01',
+      });
+    }
+  });
+
   it('signale une autorisation expirée ou retirée', async () => {
     const s = await connected({ error: { status: 401, body: '{"error":"EXPIRED_SESSION"}' } });
     const response = await s.call('/sync', post(await s.token()));

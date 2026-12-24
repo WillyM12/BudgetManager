@@ -108,3 +108,10 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
+
+/* Part payée en tickets restaurant, sous le statut. */
+.vouchers {
+  display: block;
+  font-weight: 400;
+  color: var(--color-muted);
+}

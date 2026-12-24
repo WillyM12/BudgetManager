@@ -27,6 +27,8 @@ import {
   bankTransactionFromDoc,
   categoryFromDoc,
   categoryToDoc,
+  closingFromDoc,
+  closingToDoc,
   chargeFromDoc,
   chargeToDoc,
   housePaymentFromDoc,
@@ -168,6 +170,7 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
         listen('transactions', bankTransactionFromDoc),
         listen('bankConnections', (_, d) => bankConnectionFromDoc(d)),
         listen('rules', ruleFromDoc),
+        listen('months', closingFromDoc),
       ];
       return () => {
         stops.forEach((stop) => {
@@ -292,6 +295,14 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
 
     deleteRule(hid, ruleId) {
       return deleteDoc(doc(sub(hid, COLLECTIONS.rules), ruleId));
+    },
+
+    closeMonth(hid, closing) {
+      return setDoc(doc(sub(hid, COLLECTIONS.months), closing.month), closingToDoc(closing));
+    },
+
+    reopenMonth(hid, month) {
+      return deleteDoc(doc(sub(hid, COLLECTIONS.months), month));
     },
 
     classifyTransaction(hid, transactionId, target) {

@@ -28,6 +28,8 @@ export interface BankConnection {
   readonly validUntil: string;
   readonly lastSyncAt?: string;
   readonly lastError?: string;
+  /** Dernier solde comptable lu à la banque, et sa date (AAAA-MM-JJ). */
+  readonly balance?: { readonly amount: number; readonly date: string };
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -74,6 +76,11 @@ export function bankConnectionFromDoc(data: DocData): BankConnection {
     ...connection,
     ...(text('lastSyncAt') ? { lastSyncAt: text('lastSyncAt') } : {}),
     ...(text('lastError') ? { lastError: text('lastError') } : {}),
+    ...(typeof data.balance === 'number' &&
+    Number.isFinite(data.balance) &&
+    DATE.test(text('balanceDate'))
+      ? { balance: { amount: data.balance, date: text('balanceDate') } }
+      : {}),
   };
 }
 

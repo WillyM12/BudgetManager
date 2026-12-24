@@ -187,6 +187,8 @@ export const COLLECTIONS = {
   transactions: 'transactions',
   bankConnections: 'bankConnections',
   rules: 'rules',
+  /** Mois clôturés (closing.ts), identifiés par AAAA-MM. */
+  months: 'months',
 } as const;
 
 /** Identifiants des documents datés ou mensuels. */

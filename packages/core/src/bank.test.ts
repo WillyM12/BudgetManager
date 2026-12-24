@@ -39,6 +39,8 @@ describe('connexion bancaire', () => {
         ibanMasked: '•••• 1234',
         validUntil: '2027-06-20T00:00:00Z',
         lastSyncAt: '2026-12-22T07:00:00Z',
+        balance: 2310.45,
+        balanceDate: '2026-12-22',
       }),
     ).toEqual({
       status: 'active',
@@ -46,7 +48,15 @@ describe('connexion bancaire', () => {
       ibanMasked: '•••• 1234',
       validUntil: '2027-06-20T00:00:00Z',
       lastSyncAt: '2026-12-22T07:00:00Z',
+      balance: { amount: 2310.45, date: '2026-12-22' },
     });
+    // Solde sans date valide : ignoré.
+    expect(
+      bankConnectionFromDoc({ status: 'active', balance: 10, balanceDate: 'hier' }),
+    ).not.toHaveProperty('balance');
+    expect(
+      bankConnectionFromDoc({ status: 'active', balance: Infinity, balanceDate: '2026-12-22' }),
+    ).not.toHaveProperty('balance');
     expect(bankConnectionFromDoc({ status: 'inconnu', lastError: 'refus' })).toEqual({
       status: 'error',
       accountName: '',

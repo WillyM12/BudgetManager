@@ -18,6 +18,52 @@ async function signIn(page: Page) {
   await popup.getByRole('button', { name: 'Sign in with Google.com' }).click();
 }
 
+// Base Firestore de l'émulateur, avec les droits d'administration (« owner »).
+const DB = 'http://127.0.0.1:8080/v1/projects/demo-budgetmanager/databases/(default)/documents';
+const OWNER = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+
+/**
+ * Simule la synchronisation bancaire : un prélèvement du prêt le mois
+ * précédent, dans le foyer reconnu à son libellé de prêt (unique par test).
+ */
+async function addLoanDebit(pattern: string, amount: number) {
+  // L'enregistrement des libellés part en tâche de fond : on attend qu'il arrive.
+  let household: { name: string } | undefined;
+  await expect
+    .poll(async () => {
+      const response = await fetch(`${DB}/households?pageSize=300`, { headers: OWNER });
+      const { documents } = (await response.json()) as {
+        documents: {
+          name: string;
+          fields: { loanPatterns?: { arrayValue: { values?: { stringValue: string }[] } } };
+        }[];
+      };
+      household = documents.find((d) =>
+        d.fields.loanPatterns?.arrayValue.values?.some((v) => v.stringValue === pattern),
+      );
+      return household !== undefined;
+    })
+    .toBe(true);
+  if (!household) throw new Error('foyer introuvable');
+  const now = new Date();
+  const previous = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 1, 5));
+  await fetch(
+    `${DB}${household.name.slice(household.name.indexOf('/households'))}/transactions/pret`,
+    {
+      method: 'PATCH',
+      headers: OWNER,
+      body: JSON.stringify({
+        fields: {
+          date: { stringValue: previous.toISOString().slice(0, 10) },
+          label: { stringValue: `${pattern} ECHEANCE` },
+          amount: { doubleValue: -amount },
+          currency: { stringValue: 'EUR' },
+        },
+      }),
+    },
+  );
+}
+
 const nav = (page: Page, label: string) =>
   page
     .getByRole('navigation', { name: 'Navigation principale' })
@@ -93,9 +139,17 @@ test('deux conjoints mettent en route le foyer et obtiennent leurs virements', a
   await expect(page.getByRole('form', { name: 'Paramètres de Dominique' })).toBeVisible();
   await fill(page, 'Paramètres du foyer', {
     'Taux du foyer (%)': '4,8',
-    'Mensualité d’emprunt (€)': '1400',
     'Épargne commune (€)': '200',
   });
+  // La mensualité vient des prélèvements du prêt du mois précédent.
+  const loanPattern = `ECH PRET ${String(Date.now())}${String(Math.random()).slice(2, 8)}`;
+  await page.getByLabel(/Libellés des prélèvements du prêt/).fill(loanPattern);
+  await page
+    .getByRole('form', { name: 'Prêt immobilier' })
+    .getByRole('button', { name: 'Enregistrer' })
+    .click();
+  await expect(page.getByText('Libellés du prêt enregistrés.')).toBeVisible();
+  await addLoanDebit(loanPattern, 1400);
   await fill(page, 'Paramètres de Camille', { 'Taux individualisé (%)': '6' });
   await fill(page, 'Paramètres de Dominique', { 'Taux individualisé (%)': '3' });
 

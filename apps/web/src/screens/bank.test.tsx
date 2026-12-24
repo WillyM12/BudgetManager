@@ -112,49 +112,75 @@ describe('filtres des opérations', () => {
   ];
   const listed = () => screen.queryAllByRole('listitem').map((li) => li.textContent);
 
+  const status = (name: string) =>
+    within(screen.getByRole('group', { name: 'Statut' })).getByRole('button', { name });
+  const direction = (name: string) =>
+    within(screen.getByRole('group', { name: 'Sens' })).getByRole('button', { name });
+  const period = (name: string) =>
+    within(screen.getByRole('group', { name: 'Période' })).getByRole('button', { name });
+
   it('cherchent, filtrent et se gardent au retour du classement', async () => {
     const repository = household({ connection, transactions });
     renderApp({ repository, path: '/operations', user: camille });
 
-    await userEvent.type(screen.getByLabelText('Rechercher dans les libellés'), 'supermarche');
+    const search = screen.getByRole('searchbox', { name: 'Rechercher dans les libellés' });
+    await userEvent.type(search, 'supermarche');
     expect(listed()).toEqual([expect.stringMatching(/^CB SUPERMARCHÉ/)]);
     expect(
       within(screen.getByRole('region', { name: 'Dépenses filtrées' })).getByText(euro('54,20 €')),
     ).toBeVisible();
 
-    // Sur des dates choisies, novembre compris.
-    await userEvent.click(screen.getByText('Filtres'));
-    await userEvent.selectOptions(screen.getByLabelText('Période'), 'Dates choisies');
+    // Sur des dates choisies, novembre compris ; l'étiquette résume la période.
+    await userEvent.click(screen.getByRole('button', { name: 'Plus de filtres' }));
+    await userEvent.click(period('Dates choisies'));
     expect(screen.getByLabelText('Du')).toHaveValue('2026-12-01');
     expect(screen.getByLabelText('Au')).toHaveValue('2026-12-31');
+    expect(
+      screen.getByRole('button', { name: 'Retirer le filtre 1 déc. → 31 déc.' }),
+    ).toBeVisible();
+    await userEvent.click(period('Dates choisies'));
     await userEvent.clear(screen.getByLabelText('Du'));
     await userEvent.type(screen.getByLabelText('Du'), '2026-11-01');
     expect(listed()).toHaveLength(2);
-    expect(screen.getByText('Filtres (1)')).toBeVisible();
     await userEvent.clear(screen.getByLabelText('Au'));
+    expect(
+      screen.getByRole('button', { name: 'Retirer le filtre Depuis le 1 nov.' }),
+    ).toBeVisible();
     expect(listed()).toHaveLength(2);
+    await userEvent.type(screen.getByLabelText('Au'), '2026-12-10');
+    await userEvent.clear(screen.getByLabelText('Du'));
+    expect(
+      screen.getByRole('button', { name: 'Retirer le filtre Jusqu’au 10 déc.' }),
+    ).toBeVisible();
 
     // Classer une opération puis revenir : les filtres sont toujours là.
     await userEvent.click(screen.getByRole('link', { name: /CB SUPERMARCHÉ/ }));
     await userEvent.click(screen.getByRole('radio', { name: 'Vie courante' }));
     await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
-    expect(screen.getByLabelText('Rechercher dans les libellés')).toHaveValue('supermarche');
-    expect(listed()).toHaveLength(2);
-
-    await userEvent.selectOptions(screen.getByLabelText('Catégorie ou charge'), 'Vie courante');
-    await userEvent.selectOptions(screen.getByLabelText('Statut'), 'Classées');
-    await userEvent.selectOptions(screen.getByLabelText('Sens'), 'Débits');
+    expect(screen.getByRole('searchbox')).toHaveValue('supermarche');
     // La règle créée au classement a aussi classé l'achat de novembre.
     expect(listed()).toEqual([
       expect.stringMatching(/^CB SUPERMARCHÉVie courante/),
       expect.stringMatching(/^CB SUPERMARCHE NOVVie courante/),
     ]);
-    await userEvent.selectOptions(screen.getByLabelText('Sens'), 'Crédits');
-    expect(screen.getByText('Aucune opération ne correspond aux filtres.')).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Effacer les filtres' }));
-    expect(screen.getByLabelText('Rechercher dans les libellés')).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: /Plus de filtres/ }));
+    await userEvent.selectOptions(screen.getByLabelText('Catégorie ou charge'), 'Vie courante');
+    await userEvent.click(status('Classées'));
+    await userEvent.click(direction('Débits'));
+    expect(screen.getByRole('button', { name: /Plus de filtres\s*3/ })).toBeVisible();
+    expect(listed()).toHaveLength(2);
+    await userEvent.click(direction('Crédits'));
+    expect(screen.getByText('Aucune opération ne correspond aux filtres.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Crédits' }));
+    expect(listed()).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Vie courante' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer la recherche' }));
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tout effacer' }));
     expect(screen.getByRole('region', { name: 'Dépenses du mois' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Tout effacer' })).toBeNull();
     expect(listed()).toHaveLength(3);
   });
 
@@ -162,27 +188,40 @@ describe('filtres des opérations', () => {
     const repository = household({ connection, transactions });
     renderApp({ repository, path: '/operations?filtre=a-classer', user: camille });
     expect(listed()).toHaveLength(3);
-    await userEvent.selectOptions(screen.getByLabelText('Statut'), 'Ignorées');
+    await userEvent.click(status('Ignorées'));
     expect(screen.getByText('Aucune opération ne correspond aux filtres.')).toBeVisible();
-    await userEvent.selectOptions(screen.getByLabelText('Statut'), 'Tous');
+    await userEvent.click(status('Toutes'));
+    await userEvent.click(screen.getByRole('button', { name: 'Plus de filtres' }));
     await userEvent.selectOptions(screen.getByLabelText('Catégorie ou charge'), 'Courses');
     expect(screen.getByText('Aucune opération ne correspond aux filtres.')).toBeVisible();
     await userEvent.selectOptions(screen.getByLabelText('Catégorie ou charge'), 'Toutes');
+    await userEvent.click(direction('Tous'));
 
     // Tout classé : un message adapté au mois, puis à la période.
     await act(async () => {
       for (const t of transactions)
         await repository.classifyTransaction(HID, t.id, { kind: 'ignore' });
     });
-    await userEvent.click(screen.getByRole('button', { name: 'À classer (0)' }));
+    await userEvent.click(status('À classer (0)'));
     expect(screen.getByText('Tout est classé ce mois-ci.')).toBeVisible();
-    await userEvent.click(screen.getByText('Filtres (1)'));
-    await userEvent.selectOptions(screen.getByLabelText('Période'), 'Dates choisies');
+    await userEvent.click(period('Dates choisies'));
     expect(screen.getByText('Tout est classé sur la période.')).toBeVisible();
-    await userEvent.selectOptions(screen.getByLabelText('Période'), 'Mois affiché');
-    expect(screen.getByRole('button', { name: 'Toutes' })).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.click(screen.getByRole('button', { name: 'Toutes' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Retirer le filtre 1 déc/ }));
+    expect(period('Mois affiché')).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(period('Mois affiché'));
+    await userEvent.click(screen.getByRole('button', { name: /Plus de filtres/ }));
+    expect(screen.queryByRole('group', { name: 'Sens' })).toBeNull();
+    await userEvent.click(status('Toutes'));
     expect(listed()).toHaveLength(3);
+  });
+
+  it('nomment un poste disparu', () => {
+    renderApp({
+      repository: household({ connection, transactions }),
+      path: '/operations?poste=charge:inconnue',
+      user: camille,
+    });
+    expect(screen.getByRole('button', { name: 'Retirer le filtre Poste supprimé' })).toBeVisible();
   });
 });
 
@@ -441,10 +480,10 @@ describe('prêt immobilier', () => {
 
     // La mensualité ne se saisit plus : celle des paramètres est gardée pour les mois sans prélèvement.
     const foyer = screen.getByRole('form', { name: 'Paramètres du foyer' });
-    expect(within(foyer).queryByLabelText('Mensualité d’emprunt (€)')).toBeNull();
-    expect(
-      within(foyer).getByText(/Mensualité d’emprunt : les prélèvements du prêt/),
-    ).toBeVisible();
+    expect(within(foyer).getByLabelText('Mensualité d’emprunt')).toHaveAttribute('readonly');
+    expect(within(foyer).getByLabelText('Mensualité d’emprunt')).toHaveAccessibleDescription(
+      'Calculée d’après les prélèvements du prêt de novembre 2026.',
+    );
     await userEvent.click(within(foyer).getByRole('button', { name: 'Enregistrer' }));
     expect(repository.data.get(HID)?.householdSettings.at(-1)).toMatchObject({
       from: '2026-12',

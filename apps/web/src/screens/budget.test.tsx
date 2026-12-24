@@ -620,15 +620,20 @@ describe('réglages', () => {
 
     const foyer = screen.getByRole('form', { name: 'Paramètres du foyer' });
     expect(within(foyer).getByLabelText('Taux du foyer (%)')).toHaveValue('4,8');
-    const loan = within(foyer).getByLabelText('Mensualité d’emprunt (€)');
-    await userEvent.clear(loan);
-    await userEvent.type(loan, '1450');
+    // La mensualité ne se saisit pas : elle est gardée telle quelle.
+    const loan = within(foyer).getByLabelText('Mensualité d’emprunt');
+    expect(loan).toHaveAttribute('readonly');
+    expect((loan as HTMLInputElement).value).toMatch(euro('1 400,00 €'));
+    expect(loan).toHaveAccessibleDescription(/Saisissez les libellés du prêt/);
+    const savings = within(foyer).getByLabelText('Épargne commune (€)');
+    await userEvent.clear(savings);
+    await userEvent.type(savings, '250');
     await userEvent.click(within(foyer).getByRole('button', { name: 'Enregistrer' }));
     expect(repository.data.get(HID)?.householdSettings).toContainEqual({
       from: '2026-12',
       householdTaxRate: 0.048,
-      loanPayment: 1450,
-      commonSavings: 200,
+      loanPayment: 1400,
+      commonSavings: 250,
     });
 
     const membre = screen.getByRole('form', { name: 'Paramètres de Dominique' });

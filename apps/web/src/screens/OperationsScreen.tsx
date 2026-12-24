@@ -1,4 +1,4 @@
-import { formatEuro, type MonthKey } from '@budget/core';
+import { formatEuro } from '@budget/core';
 import { useMemo, useState } from 'react';
 import { useTargetLabel, useClassified } from '../app/classification';
 import { useHousehold } from '../app/HouseholdContext';
@@ -12,14 +12,13 @@ import {
   filtersFromParams,
   filtersToSearch,
   groupByDay,
-  STATUS_FILTERS,
   type OperationFilters,
-  type StatusFilter,
 } from '../app/operations';
 import { Link, useRouter } from '../app/router';
 import ui from '../app/ui.module.css';
 import { Hero } from '../app/Visuals';
 import styles from './Operations.module.css';
+import { OperationFiltersBar } from './OperationFiltersBar';
 
 const dayTitle = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'long',
@@ -31,20 +30,6 @@ const moment = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle
 
 /** Montant signé, avec « + » pour un crédit. */
 const signed = (amount: number) => (amount > 0 ? `+${formatEuro(amount)}` : formatEuro(amount));
-
-/** Premier et dernier jour d'un mois, pour passer du mois affiché à des dates. */
-function monthBounds(month: MonthKey): { from: string; to: string } {
-  const [year, m] = month.split('-').map(Number) as [number, number];
-  const last = new Date(Date.UTC(year, m, 0)).getUTCDate();
-  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
-}
-
-/** Filtres sans une clé (pour l'effacer), compatible exactOptionalPropertyTypes. */
-function without(filters: OperationFilters, key: keyof OperationFilters): OperationFilters {
-  return Object.fromEntries(
-    Object.entries(filters).filter(([k]) => k !== key),
-  ) as unknown as OperationFilters;
-}
 
 export function OperationsScreen() {
   const repository = useRepository();
@@ -63,12 +48,6 @@ export function OperationsScreen() {
   const byMonth = 'month' in filters.period;
   const apply = (next: OperationFilters) => {
     navigate(`/operations${filtersToSearch(next)}`, { replace: true });
-  };
-  const set = <K extends keyof OperationFilters>(
-    key: K,
-    value: OperationFilters[K] | undefined,
-  ) => {
-    apply(value === undefined ? without(filters, key) : { ...filters, [key]: value });
   };
 
   const shown = useMemo(
@@ -168,170 +147,14 @@ export function OperationsScreen() {
         </p>
       )}
 
-      <div className={ui.segmented} role="group" aria-label="Filtre rapide">
-        <button
-          type="button"
-          className={ui.segment}
-          aria-pressed={filters.status === undefined}
-          onClick={() => {
-            set('status', undefined);
-          }}
-        >
-          Toutes
-        </button>
-        <button
-          type="button"
-          className={ui.segment}
-          aria-pressed={filters.status === 'a-classer'}
-          onClick={() => {
-            set('status', 'a-classer');
-          }}
-        >
-          À classer ({toClassify})
-        </button>
-      </div>
-
-      <section className={ui.card} aria-label="Recherche et filtres">
-        <label className={ui.field}>
-          Rechercher dans les libellés
-          <input
-            type="search"
-            value={filters.query ?? ''}
-            placeholder="Ex. : boulangerie"
-            onChange={(e) => {
-              set('query', e.target.value.trim() === '' ? undefined : e.target.value);
-            }}
-          />
-        </label>
-        <details className={styles.filters} open={activeFilterCount(filters) > 0 || undefined}>
-          <summary className={ui.link}>
-            Filtres
-            {activeFilterCount(filters) > 0 && ` (${String(activeFilterCount(filters))})`}
-          </summary>
-          <div className={ui.stack}>
-            <div className={ui.inline}>
-              <label className={ui.field}>
-                Statut
-                <select
-                  value={filters.status ?? ''}
-                  onChange={(e) => {
-                    set('status', (e.target.value || undefined) as StatusFilter | undefined);
-                  }}
-                >
-                  <option value="">Tous</option>
-                  {Object.entries(STATUS_FILTERS).map(([value, text]) => (
-                    <option key={value} value={value}>
-                      {text}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={ui.field}>
-                Sens
-                <select
-                  value={filters.direction ?? ''}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    set('direction', value === 'debit' || value === 'credit' ? value : undefined);
-                  }}
-                >
-                  <option value="">Débits et crédits</option>
-                  <option value="debit">Débits</option>
-                  <option value="credit">Crédits</option>
-                </select>
-              </label>
-            </div>
-            <label className={ui.field}>
-              Catégorie ou charge
-              <select
-                value={filters.target ? `${filters.target.kind}:${filters.target.id}` : ''}
-                onChange={(e) => {
-                  const [kind, ...id] = e.target.value.split(':');
-                  set(
-                    'target',
-                    kind === 'category' || kind === 'charge'
-                      ? { kind, id: id.join(':') }
-                      : undefined,
-                  );
-                }}
-              >
-                <option value="">Toutes</option>
-                <optgroup label="Catégories">
-                  {categories.map((c) => (
-                    <option key={c.id} value={`category:${c.id}`}>
-                      {c.name}
-                    </option>
-                  ))}
-                </optgroup>
-                {charges.length > 0 && (
-                  <optgroup label="Charges">
-                    {charges.map((c) => (
-                      <option key={c.id} value={`charge:${c.id}`}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-            </label>
-            <label className={ui.field}>
-              Période
-              <select
-                value={byMonth ? 'mois' : 'dates'}
-                onChange={(e) => {
-                  set('period', e.target.value === 'mois' ? { month } : monthBounds(month));
-                }}
-              >
-                <option value="mois">Mois affiché</option>
-                <option value="dates">Dates choisies</option>
-              </select>
-            </label>
-            {!('month' in filters.period) && (
-              <div className={ui.inline}>
-                <label className={ui.field}>
-                  Du
-                  <input
-                    type="date"
-                    value={filters.period.from ?? ''}
-                    onChange={(e) => {
-                      const { to } = filters.period as { to?: string };
-                      set('period', {
-                        ...(e.target.value ? { from: e.target.value } : {}),
-                        ...(to ? { to } : {}),
-                      });
-                    }}
-                  />
-                </label>
-                <label className={ui.field}>
-                  Au
-                  <input
-                    type="date"
-                    value={filters.period.to ?? ''}
-                    onChange={(e) => {
-                      const { from } = filters.period as { from?: string };
-                      set('period', {
-                        ...(from ? { from } : {}),
-                        ...(e.target.value ? { to: e.target.value } : {}),
-                      });
-                    }}
-                  />
-                </label>
-              </div>
-            )}
-            {(activeFilterCount(filters) > 0 || filters.query) && (
-              <button
-                type="button"
-                className={ui.secondary}
-                onClick={() => {
-                  apply({ period: { month } });
-                }}
-              >
-                Effacer les filtres
-              </button>
-            )}
-          </div>
-        </details>
-      </section>
+      <OperationFiltersBar
+        filters={filters}
+        month={month}
+        toClassify={toClassify}
+        categories={categories}
+        charges={charges}
+        onChange={apply}
+      />
 
       {days.length === 0 ? (
         <section className={ui.card}>

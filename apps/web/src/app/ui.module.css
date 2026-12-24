@@ -144,6 +144,12 @@
   width: 100%;
 }
 
+.field input[readonly] {
+  background: var(--color-bg);
+  border-style: dashed;
+  color: var(--color-muted);
+}
+
 .field input[aria-invalid='true'] {
   border-color: var(--color-danger);
 }

@@ -1,20 +1,24 @@
 import { formatEuro } from '@budget/core';
 import { useMemo, useState } from 'react';
-import {
-  countedAmount,
-  useTargetLabel,
-  useClassified,
-  type ClassifiedTransaction,
-} from '../app/classification';
+import { useTargetLabel, useClassified } from '../app/classification';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import { useMonth } from '../app/MonthContext';
 import { useRepository } from '../app/RepositoryContext';
-import { groupByDay } from '../app/operations';
+import {
+  activeFilterCount,
+  filteredAmount,
+  filterOperations,
+  filtersFromParams,
+  filtersToSearch,
+  groupByDay,
+  type OperationFilters,
+} from '../app/operations';
 import { Link, useRouter } from '../app/router';
 import ui from '../app/ui.module.css';
 import { Hero } from '../app/Visuals';
 import styles from './Operations.module.css';
+import { OperationFiltersBar } from './OperationFiltersBar';
 
 const dayTitle = new Intl.DateTimeFormat('fr-FR', {
   weekday: 'long',
@@ -27,9 +31,6 @@ const moment = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle
 /** Montant signé, avec « + » pour un crédit. */
 const signed = (amount: number) => (amount > 0 ? `+${formatEuro(amount)}` : formatEuro(amount));
 
-/** Filtre « À classer », dans l'adresse pour survivre au retour depuis le classement. */
-const FILTER = 'a-classer';
-
 export function OperationsScreen() {
   const repository = useRepository();
   const { household, data } = useHousehold();
@@ -40,22 +41,35 @@ export function OperationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const connection = data.bankConnections[0];
-  const onlyToClassify = params.get('filtre') === FILTER;
 
-  const monthItems = useMemo(() => groupByDay(items, month), [items, month]);
-  const all = monthItems.flatMap(([, list]) => list);
-  const amounts = all.map(countedAmount);
+  // Les filtres vivent dans l'adresse : ils survivent au retour depuis le classement.
+  const filters = filtersFromParams(params, month);
+  const search = filtersToSearch(filters);
+  const byMonth = 'month' in filters.period;
+  const apply = (next: OperationFilters) => {
+    navigate(`/operations${filtersToSearch(next)}`, { replace: true });
+  };
+
+  const shown = useMemo(
+    () => filterOperations(items, filters, data.charges),
+    // `filters` est relu de l'adresse à chaque rendu : on dépend de sa forme écrite.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items, search, month, data.charges],
+  );
+  const days = groupByDay(shown);
+  const amounts = shown.map((i) => filteredAmount(i, filters.target, data.charges));
   const income = amounts.filter((a) => a > 0).reduce((sum, a) => sum + a, 0);
   const spent = amounts.filter((a) => a < 0).reduce((sum, a) => sum - a, 0);
-  const toClassify = all.filter((i) => i.classification.status === 'unclassified').length;
-  const days = onlyToClassify
-    ? monthItems
-        .map(([day, list]): [string, ClassifiedTransaction[]] => [
-          day,
-          list.filter((i) => i.classification.status === 'unclassified'),
-        ])
-        .filter(([, list]) => list.length > 0)
-    : monthItems;
+  const toClassify = filterOperations(
+    items,
+    { period: filters.period, status: 'a-classer' },
+    data.charges,
+  ).length;
+  const filtered = activeFilterCount(filters) > 0 || filters.query !== undefined;
+  const categories = data.categories
+    .filter((c) => !c.archived)
+    .toSorted((a, b) => a.order - b.order);
+  const charges = data.charges.toSorted((a, b) => a.label.localeCompare(b.label, 'fr'));
 
   async function refresh() {
     if (!repository.bank) return;
@@ -84,12 +98,18 @@ export function OperationsScreen() {
   }
 
   return (
-    <Layout title="Opérations" kicker="Compte joint" withMonth>
-      <Hero label="Dépenses du mois" value={formatEuro(spent)} labelledBy="depenses">
+    <Layout title="Opérations" kicker="Compte joint" withMonth={byMonth}>
+      <Hero
+        label={
+          filtered ? 'Dépenses filtrées' : byMonth ? 'Dépenses du mois' : 'Dépenses de la période'
+        }
+        value={formatEuro(spent)}
+        labelledBy="depenses"
+      >
         <span>Entrées : {formatEuro(income)}</span>
         <span>
           {' · '}
-          {all.length} opération{all.length > 1 ? 's' : ''}
+          {shown.length} opération{shown.length > 1 ? 's' : ''}
         </span>
       </Hero>
       <Link to="/bilan" className={ui.secondary}>
@@ -127,33 +147,28 @@ export function OperationsScreen() {
         </p>
       )}
 
-      <div className={ui.segmented} role="group" aria-label="Filtre">
-        <button
-          type="button"
-          className={ui.segment}
-          aria-pressed={!onlyToClassify}
-          onClick={() => {
-            navigate('/operations', { replace: true });
-          }}
-        >
-          Toutes
-        </button>
-        <button
-          type="button"
-          className={ui.segment}
-          aria-pressed={onlyToClassify}
-          onClick={() => {
-            navigate(`/operations?filtre=${FILTER}`, { replace: true });
-          }}
-        >
-          À classer ({toClassify})
-        </button>
-      </div>
+      <OperationFiltersBar
+        filters={filters}
+        month={month}
+        toClassify={toClassify}
+        categories={categories}
+        charges={charges}
+        onChange={apply}
+      />
 
       {days.length === 0 ? (
         <section className={ui.card}>
           <p className={ui.sub}>
-            {onlyToClassify ? 'Tout est classé ce mois-ci.' : 'Aucune opération ce mois-ci.'}
+            {filters.status === 'a-classer' &&
+            !filters.direction &&
+            !filters.target &&
+            !filters.query
+              ? byMonth
+                ? 'Tout est classé ce mois-ci.'
+                : 'Tout est classé sur la période.'
+              : filtered
+                ? 'Aucune opération ne correspond aux filtres.'
+                : 'Aucune opération ce mois-ci.'}
           </p>
         </section>
       ) : (
@@ -165,7 +180,7 @@ export function OperationsScreen() {
             <ul className={styles.list}>
               {list.map(({ transaction: t, classification: c }) => (
                 <li key={t.id}>
-                  <Link to={`/operations/${t.id}`} className={styles.item}>
+                  <Link to={`/operations/${t.id}${search}`} className={styles.item}>
                     <span className={styles.text}>
                       <span>{t.label || 'Opération sans libellé'}</span>
                       {c.status === 'unclassified' ? (

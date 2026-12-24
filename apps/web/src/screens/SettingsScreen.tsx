@@ -13,6 +13,7 @@ import {
 import { useState, type SyntheticEvent, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { Choice } from '../app/Choice';
+import { useMonthBudget } from '../app/budget';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
@@ -232,7 +233,13 @@ function HouseholdSettingsForm() {
 
   const [taxMode, setTaxMode] = useState<TaxMode>(now?.taxMode ?? 'household');
   const [rate, setRate] = useState(percentInput(now?.householdTaxRate));
-  const [loan, setLoan] = useState(amountInput(now?.loanPayment));
+  // Mensualité en lecture seule : celle que retient le calcul du mois en cours.
+  const budget = useMonthBudget(currentMonth);
+  const loanSource = budget.status === 'ready' ? budget.assembly.loanSource : undefined;
+  const loanPayment =
+    budget.status === 'ready'
+      ? budget.assembly.input.household.loanPayment
+      : (now?.loanPayment ?? 0);
   const [savings, setSavings] = useState(amountInput(now?.commonSavings));
   const [from, setFrom] = useState<string>(currentMonth);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -243,13 +250,11 @@ function HouseholdSettingsForm() {
     const values = {
       // Taux individualisés : le taux du foyer ne sert pas, on garde le précédent.
       rate: taxMode === 'individual' && rate.trim() === '' ? 0 : parsePercent(rate),
-      loan: parseAmount(loan),
       savings: parseAmount(savings),
     };
     const next: Record<string, string> = {};
     if (values.rate === null || values.rate < 0 || values.rate > 1)
       next.rate = 'Taux en % attendu.';
-    if (values.loan === null || values.loan < 0) next.loan = 'Montant attendu.';
     if (values.savings === null || values.savings < 0) next.savings = 'Montant attendu.';
     if (!isMonthKey(from)) next.from = 'Mois attendu.';
     setErrors(next);
@@ -260,7 +265,8 @@ function HouseholdSettingsForm() {
         from,
         householdTaxRate: values.rate ?? 0,
         ...(taxMode === 'individual' ? { taxMode } : {}),
-        loanPayment: values.loan ?? 0,
+        // Plus saisie : la valeur enregistrée sert aux mois sans prélèvement connu.
+        loanPayment: now?.loanPayment ?? 0,
         commonSavings: values.savings ?? 0,
       })
       .catch(console.error);
@@ -293,13 +299,21 @@ function HouseholdSettingsForm() {
           {taxMode === 'household' && (
             <Field label="Taux du foyer (%)" value={rate} onChange={setRate} error={errors.rate} />
           )}
-          <Field
-            label="Mensualité d’emprunt (€)"
-            value={loan}
-            onChange={setLoan}
-            error={errors.loan}
+          <TextField
+            label="Mensualité d’emprunt"
+            value={formatEuro(loanPayment)}
+            onChange={() => undefined}
+            readOnly
+            describedBy="mensualite-aide"
           />
         </div>
+        <p id="mensualite-aide" className={ui.sub} style={{ margin: 0 }}>
+          {loanSource?.kind === 'bank'
+            ? `Calculée d’après les prélèvements du prêt de ${formatMonth(loanSource.month)}.`
+            : household.loanPatterns.length > 0
+              ? 'Aucun prélèvement du prêt le mois précédent : dernière mensualité connue.'
+              : 'Saisissez les libellés du prêt (Prêt immobilier) : la mensualité suivra ses prélèvements.'}
+        </p>
         <div className={ui.inline}>
           <Field
             label="Épargne commune (€)"
@@ -331,7 +345,7 @@ function HouseholdSettingsForm() {
               {v.taxMode === 'individual'
                 ? 'taux individualisés'
                 : `taux du foyer ${formatPercent(v.householdTaxRate)}`}
-              , emprunt {formatEuro(v.loanPayment)}, épargne {formatEuro(v.commonSavings)}
+              , épargne {formatEuro(v.commonSavings)}
             </p>
           ))}
         </details>

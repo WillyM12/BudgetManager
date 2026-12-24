@@ -631,14 +631,27 @@ describe('bilan du mois', () => {
     const card = screen.getByRole('region', { name: 'Bilan du mois' });
     expect(within(card).getByText(euro('dépensés sur 1 100,00 € prévus'))).toBeVisible();
     expect(within(card).getByText('2 catégories au-delà du budget.')).toBeVisible();
-    expect(
-      within(card)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual([
-      expect.stringMatching(/^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé$/),
-      expect.stringMatching(/^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget$/),
+    const lines = [...(within(card).getAllByRole('list')[0]?.children ?? [])].map(
+      (li) => li.textContent,
+    );
+    expect(lines).toEqual([
+      expect.stringMatching(
+        /^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé1 opération/,
+      ),
+      expect.stringMatching(
+        /^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget1 opération/,
+      ),
     ]);
+    // Comme dans le bilan, chaque catégorie déplie ses opérations.
+    await userEvent.click(
+      within(card).getByText(
+        (_, el) => el?.tagName === 'SUMMARY' && el.textContent === '1 opération de Enfant',
+      ),
+    );
+    expect(within(card).getByRole('link', { name: '10 déc. · CB SUPERMARCHE' })).toHaveAttribute(
+      'href',
+      '/operations/e',
+    );
     await userEvent.click(within(card).getByRole('link', { name: 'Voir le bilan complet' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Bilan du mois' })).toBeVisible();
   });

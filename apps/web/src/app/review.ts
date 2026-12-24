@@ -1,4 +1,10 @@
-import { monthReview, type MonthKey, type MonthReview } from '@budget/core';
+import {
+  lineOperations,
+  monthReview,
+  type LineOperation,
+  type MonthKey,
+  type MonthReview,
+} from '@budget/core';
 import { useMemo } from 'react';
 import { useMonthBudget } from './budget';
 import { useClassified } from './classification';
@@ -26,5 +32,15 @@ export function useMonthReview(month: MonthKey): MonthReview {
         ...(loanPayment === undefined ? {} : { loanPayment }),
       }),
     [closed, month, data.categories, data.charges, items, loanPayment],
+  );
+}
+
+/** Opérations du mois par catégorie (`lineOperations`), pour déplier les lignes du bilan. */
+export function useLineOperations(month: MonthKey): ReadonlyMap<string, readonly LineOperation[]> {
+  const { data } = useHousehold();
+  const { items } = useClassified();
+  return useMemo(
+    () => lineOperations({ month, categories: data.categories, charges: data.charges, items }),
+    [month, data.categories, data.charges, items],
   );
 }

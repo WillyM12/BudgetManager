@@ -1,10 +1,10 @@
-import { formatEuro, formatMonth, ignoredOperations, lineOperations } from '@budget/core';
+import { formatEuro, formatMonth, ignoredOperations } from '@budget/core';
 import { useClassified } from '../app/classification';
 import { useMonthBudget } from '../app/budget';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import { useMonth } from '../app/MonthContext';
-import { useMonthReview } from '../app/review';
+import { useLineOperations, useMonthReview } from '../app/review';
 import { Link } from '../app/router';
 import ui from '../app/ui.module.css';
 import { Hero } from '../app/Visuals';
@@ -21,12 +21,7 @@ export function ReviewScreen() {
   const review = useMonthReview(month);
   const { items } = useClassified();
   const ignored = ignoredOperations(items, month);
-  const operations = lineOperations({
-    month,
-    categories: data.categories,
-    charges: data.charges,
-    items,
-  });
+  const operations = useLineOperations(month);
   const budget = useMonthBudget(month);
   const loanFromBank =
     budget.status === 'ready' && budget.assembly.loanSource.kind === 'bank'

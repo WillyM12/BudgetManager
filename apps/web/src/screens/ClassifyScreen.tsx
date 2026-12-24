@@ -10,10 +10,12 @@ import {
   suggestPattern,
   suggestTarget,
   isValidSplit,
+  jointChargesAt,
   parseAmount,
   toInputValue,
   type ClassTarget,
   type ManualTarget,
+  type MonthKey,
   type Split,
   type Transfer,
   type Rule,
@@ -95,13 +97,26 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
   const categories = data.categories
     .filter((c) => !c.archived)
     .toSorted((a, b) => a.order - b.order);
-  const charges = data.charges.toSorted((a, b) => a.label.localeCompare(b.label, 'fr'));
-
   const initial: ManualTarget | undefined = item
     ? item.classification.status === 'unclassified'
       ? suggestTarget(item.transaction, data.transactions)
       : item.classification.target
     : undefined;
+  // Charges du compte joint en cours ce mois-ci, plus celle déjà choisie.
+  const current = new Set(
+    initial?.kind === 'charge'
+      ? [initial.id]
+      : initial?.kind === 'split'
+        ? initial.parts.flatMap((p) => (p.target.kind === 'charge' ? [p.target.id] : []))
+        : [],
+  );
+  const charges = [
+    ...jointChargesAt(
+      data.charges,
+      (item?.transaction.date ?? '2000-01-01').slice(0, 7) as MonthKey,
+    ),
+    ...data.charges.filter((c) => current.has(c.id)),
+  ].filter((c, i, all) => all.findIndex((o) => o.id === c.id) === i);
   const [kind, setKind] = useState<Kind>(initial?.kind ?? 'category');
   const [targetId, setTargetId] = useState(
     initial && (initial.kind === 'category' || initial.kind === 'charge') ? initial.id : '',
@@ -116,7 +131,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
   const total = Math.abs(item?.transaction.amount ?? 0);
   const [parts, setParts] = useState(() => initialParts(initial, total));
   const [nextKey, setNextKey] = useState(parts.length);
-  const [makeRule, setMakeRule] = useState(item?.classification.status === 'unclassified');
+  const [makeRule, setMakeRule] = useState(false);
   const [pattern, setPattern] = useState(() => suggestPattern(item?.transaction.label ?? ''));
   const [error, setError] = useState('');
 
@@ -305,6 +320,7 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
         />
         {kind === 'split' && (
           <SplitEditor
+            charges={charges}
             total={total}
             parts={parts}
             onChange={(next) => {

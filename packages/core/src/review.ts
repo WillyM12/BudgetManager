@@ -20,7 +20,7 @@
 import type { BankTransaction } from './bank.ts';
 import { allocations, type Classification } from './classify.ts';
 import type { Category, Charge } from './model.ts';
-import type { MonthKey } from './month.ts';
+import { addMonths, type MonthKey } from './month.ts';
 import { chargeAmountAt, chargeVersionAt } from './versions.ts';
 
 export interface ReviewInput {
@@ -94,8 +94,85 @@ export interface MonthReview {
 
 const cents = (amount: number) => Math.round(amount * 100);
 
+/** Opération d'une ligne du bilan, avec sa part dans la catégorie (dépense positive). */
+export interface LineOperation {
+  readonly transaction: BankTransaction;
+  readonly amount: number;
+  /** Charge par laquelle l'opération arrive dans la catégorie, s'il y en a une. */
+  readonly charge?: Charge;
+}
+
+/**
+ * Opérations de chaque ligne du bilan, par identifiant de catégorie (`''` pour
+ * une destination disparue), dans l'ordre des dates. Comme le bilan : les
+ * charges annuelles restent à part.
+ */
+export function lineOperations(
+  input: Pick<ReviewInput, 'month' | 'categories' | 'charges' | 'items'>,
+): ReadonlyMap<string, readonly LineOperation[]> {
+  const categoryIds = new Set(input.categories.map((c) => c.id));
+  const chargeById = new Map(input.charges.map((c) => [c.id, c]));
+  const known = (id: string) => (categoryIds.has(id) ? id : '');
+  const result = new Map<string, LineOperation[]>();
+  const sorted = input.items
+    .filter(({ transaction }) => transaction.date.startsWith(`${input.month}-`))
+    .toSorted((a, b) => a.transaction.date.localeCompare(b.transaction.date));
+  for (const { transaction, classification } of sorted) {
+    for (const { target, amount } of allocations(transaction, classification)) {
+      let key: string;
+      let charge: Charge | undefined;
+      if (target?.kind === 'category') key = known(target.id);
+      else if (target?.kind === 'charge') {
+        charge = chargeById.get(target.id);
+        if (charge?.periodicity === 'yearly') continue;
+        key = charge ? known(charge.categoryId) : '';
+      } else continue;
+      const list = result.get(key) ?? [];
+      list.push({ transaction, amount: -cents(amount) / 100, ...(charge ? { charge } : {}) });
+      result.set(key, list);
+    }
+  }
+  return result;
+}
+
+/** Opérations du mois écartées du bilan, avec le montant ignoré (positif), par date. */
+export function ignoredOperations(
+  items: ReviewInput['items'],
+  month: MonthKey,
+): { readonly transaction: BankTransaction; readonly amount: number }[] {
+  return items
+    .filter(({ transaction }) => transaction.date.startsWith(`${month}-`))
+    .flatMap(({ transaction, classification }) => {
+      const ignored = allocations(transaction, classification)
+        .filter(({ target }) => target?.kind === 'ignore')
+        .reduce((sum, { amount }) => sum + Math.abs(cents(amount)), 0);
+      return ignored === 0 ? [] : [{ transaction, amount: ignored / 100 }];
+    })
+    .toSorted((a, b) => a.transaction.date.localeCompare(b.transaction.date));
+}
+
 /** Charge prise en compte dans le bilan du compte joint. */
-const isJointCharge = (charge: Charge) => charge.owner === 'common' && charge.payer === 'joint';
+export const isJointCharge = (charge: Charge) =>
+  charge.owner === 'common' && charge.payer === 'joint';
+
+/**
+ * Charges proposées pour classer une opération du compte joint de ce mois :
+ * communes, payées par le compte joint, en cours (une charge ponctuelle à un
+ * mois près), par ordre alphabétique. Une charge scindée lors d'un changement
+ * n'apparaît ainsi qu'une fois.
+ */
+export function jointChargesAt(charges: readonly Charge[], month: MonthKey): Charge[] {
+  const near = [addMonths(month, -1), month, addMonths(month, 1)];
+  return charges
+    .filter(
+      (c) =>
+        isJointCharge(c) &&
+        (c.periodicity === 'once'
+          ? c.versions.some((v) => near.includes(v.from))
+          : chargeVersionAt(c, month) !== undefined),
+    )
+    .toSorted((a, b) => a.label.localeCompare(b.label, 'fr'));
+}
 
 function statusOf(planned: number, spent: number): ReviewStatus {
   if (spent > planned) return planned === 0 ? 'unplanned' : 'over';

@@ -115,3 +115,63 @@
   font-weight: 400;
   color: var(--color-muted);
 }
+
+summary.aside {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.aside::-webkit-details-marker {
+  display: none;
+}
+
+summary.aside > span:first-child::before {
+  content: '▸ ';
+  color: var(--color-muted);
+}
+
+details[open] > summary.aside > span:first-child::before {
+  content: '▾ ';
+}
+
+.ignored {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0 0 0 var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: 14px;
+}
+
+/* Opérations d'une ligne du bilan, dépliables. */
+.details > summary {
+  cursor: pointer;
+  margin-top: var(--space-2);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.operations {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0 0 0 var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: 14px;
+}
+
+.via {
+  color: var(--color-muted);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -1,4 +1,4 @@
-import { formatEuro, MAX_SPLIT_PARTS, parseAmount, roundCents } from '@budget/core';
+import { formatEuro, MAX_SPLIT_PARTS, parseAmount, roundCents, type Charge } from '@budget/core';
 import { useState } from 'react';
 import { useHousehold } from '../app/HouseholdContext';
 import { useRepository } from '../app/RepositoryContext';
@@ -18,12 +18,15 @@ export function SplitEditor({
   parts,
   onChange,
   newKey,
+  charges,
 }: {
   /** Montant de l'opération, positif. */
   total: number;
   parts: readonly PartDraft[];
   onChange: (parts: PartDraft[]) => void;
   newKey: () => number;
+  /** Charges proposées (celles du compte joint ce mois-ci). */
+  charges: readonly Charge[];
 }) {
   const repository = useRepository();
   const { household, data } = useHousehold();
@@ -31,7 +34,6 @@ export function SplitEditor({
   const categories = data.categories
     .filter((c) => !c.archived)
     .toSorted((a, b) => a.order - b.order);
-  const charges = data.charges.toSorted((a, b) => a.label.localeCompare(b.label, 'fr'));
 
   const assigned = parts.reduce((sum, p) => sum + (parseAmount(p.amount) ?? 0), 0);
   const rest = roundCents(total - assigned);

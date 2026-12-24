@@ -230,8 +230,20 @@ export class MemoryRepository implements Repository {
     }));
   }
 
-  deleteRule(hid: string, ruleId: string) {
-    return this.update(hid, (d) => ({ ...d, rules: d.rules.filter((r) => r.id !== ruleId) }));
+  deleteRule(
+    hid: string,
+    ruleId: string,
+    keep: readonly { readonly transactionId: string; readonly target: ManualTarget }[],
+  ) {
+    const kept = new Map(keep.map((k) => [k.transactionId, k.target]));
+    return this.update(hid, (d) => ({
+      ...d,
+      rules: d.rules.filter((r) => r.id !== ruleId),
+      transactions: d.transactions.map((t) => {
+        const target = kept.get(t.id);
+        return target ? { ...t, manual: target } : t;
+      }),
+    }));
   }
 
   closeMonth(hid: string, closing: MonthClosing) {

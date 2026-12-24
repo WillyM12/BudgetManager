@@ -1,4 +1,4 @@
-import { formatEuro } from '@budget/core';
+import { formatEuro, jointChargesAt } from '@budget/core';
 import { useMemo, useState } from 'react';
 import { useTargetLabel, useClassified } from '../app/classification';
 import { useHousehold } from '../app/HouseholdContext';
@@ -69,7 +69,11 @@ export function OperationsScreen() {
   const categories = data.categories
     .filter((c) => !c.archived)
     .toSorted((a, b) => a.order - b.order);
-  const charges = data.charges.toSorted((a, b) => a.label.localeCompare(b.label, 'fr'));
+  // Charges du compte joint en cours, plus celle du filtre actif.
+  const charges = [
+    ...jointChargesAt(data.charges, month),
+    ...data.charges.filter((c) => filters.target?.kind === 'charge' && filters.target.id === c.id),
+  ].filter((c, i, all) => all.findIndex((o) => o.id === c.id) === i);
 
   async function refresh() {
     if (!repository.bank) return;

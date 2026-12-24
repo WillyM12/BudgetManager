@@ -181,6 +181,23 @@ export function ruleCounts(
   return counts;
 }
 
+/**
+ * Classements faits par une règle, à garder sur les opérations quand on la
+ * supprime : chacune devient un classement manuel, avec la même destination.
+ */
+export function classificationsOfRule(
+  transactions: readonly ClassifiedInput[],
+  rules: readonly AppliedRule[],
+  ruleId: string,
+): { readonly transactionId: string; readonly target: ManualTarget }[] {
+  return transactions.flatMap((t) => {
+    const c = classify(t, rules);
+    return c.status === 'rule' && c.ruleId === ruleId
+      ? [{ transactionId: t.id, target: c.target }]
+      : [];
+  });
+}
+
 /** Mots sans intérêt pour reconnaître un tiers dans un libellé bancaire. */
 const NOISE = new Set([
   'CB',

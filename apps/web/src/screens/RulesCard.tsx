@@ -1,4 +1,4 @@
-import { ruleCounts, type Direction } from '@budget/core';
+import { classificationsOfRule, ruleCounts, type Direction } from '@budget/core';
 import { useMemo } from 'react';
 import { useTargetLabel, useClassified } from '../app/classification';
 import { useHousehold } from '../app/HouseholdContext';
@@ -49,7 +49,9 @@ export function RulesCard() {
                   className={ui.dismiss}
                   aria-label={`Supprimer la règle « ${rule.pattern} »`}
                   onClick={() => {
-                    repository.deleteRule(household.id, rule.id).catch(console.error);
+                    // Les opérations déjà classées par la règle gardent leur classement.
+                    const keep = classificationsOfRule(data.transactions, rules, rule.id);
+                    repository.deleteRule(household.id, rule.id, keep).catch(console.error);
                   }}
                 >
                   ×

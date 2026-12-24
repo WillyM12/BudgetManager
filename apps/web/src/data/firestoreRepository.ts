@@ -293,8 +293,19 @@ export function firestoreRepository(db: Firestore, bank: BankApi | null = null):
       return setDoc(doc(sub(hid, COLLECTIONS.rules), rule.id), ruleToDoc(rule));
     },
 
-    deleteRule(hid, ruleId) {
-      return deleteDoc(doc(sub(hid, COLLECTIONS.rules), ruleId));
+    async deleteRule(hid, ruleId, keep) {
+      // Par lots (500 écritures au plus) ; la règle part avec le dernier.
+      const SIZE = 400;
+      for (let start = 0; start === 0 || start < keep.length; start += SIZE) {
+        const batch = writeBatch(db);
+        for (const { transactionId, target } of keep.slice(start, start + SIZE)) {
+          batch.update(doc(sub(hid, COLLECTIONS.transactions), transactionId), {
+            manual: manualToDoc(target),
+          });
+        }
+        if (start + SIZE >= keep.length) batch.delete(doc(sub(hid, COLLECTIONS.rules), ruleId));
+        await batch.commit();
+      }
     },
 
     closeMonth(hid, closing) {

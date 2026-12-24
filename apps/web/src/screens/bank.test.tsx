@@ -156,6 +156,7 @@ describe('filtres des opérations', () => {
     // Classer une opération puis revenir : les filtres sont toujours là.
     await userEvent.click(screen.getByRole('link', { name: /CB SUPERMARCHÉ/ }));
     await userEvent.click(screen.getByRole('radio', { name: 'Vie courante' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Créer une règle/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
     expect(screen.getByRole('searchbox')).toHaveValue('supermarche');
     // La règle créée au classement a aussi classé l'achat de novembre.
@@ -243,6 +244,11 @@ describe('classement des opérations', () => {
     );
 
     await userEvent.click(screen.getByRole('link', { name: /SUPERMARCHE DU CENTRE 03\/12/ }));
+    // La règle se crée sur demande : la case n'est pas cochée d'office.
+    const makeRule = screen.getByRole('checkbox', { name: /Créer une règle/ });
+    expect(makeRule).not.toBeChecked();
+    expect(screen.queryByLabelText('Le libellé contient')).toBeNull();
+    await userEvent.click(makeRule);
     expect(screen.getByLabelText('Le libellé contient')).toHaveValue('SUPERMARCHE DU CENTRE');
     expect(screen.getByText(/2 opérations correspondent/)).toBeVisible();
     await userEvent.click(screen.getByRole('radio', { name: 'Vie courante' }));
@@ -260,6 +266,20 @@ describe('classement des opérations', () => {
     expect(repository.data.get(HID)?.transactions.some((t) => t.manual)).toBe(false);
   });
 
+  it('ne propose que les charges communes du compte joint', async () => {
+    const repository = household({
+      connection,
+      transactions: [tx('a', '2026-12-03', 'PRLV ABONNEMENT', -30)],
+    });
+    renderApp({ repository, path: '/operations/a', user: camille });
+    await userEvent.click(screen.getByRole('radio', { name: 'Charge' }));
+    const offered = within(screen.getByRole('radiogroup', { name: /charge/i }))
+      .getAllByRole('radio')
+      .map((r) => r.textContent);
+    // Ni les charges perso (Transport, Sport) ni la mutuelle payée hors du compte joint.
+    expect(offered).toEqual(['Courses', 'Énergie']);
+  });
+
   it('ignore un mouvement interne à la main, sans règle', async () => {
     const repository = household({
       connection,
@@ -270,7 +290,7 @@ describe('classement des opérations', () => {
     });
     renderApp({ repository, path: '/operations/c', user: camille });
     await userEvent.click(screen.getByRole('radio', { name: 'Ignorer' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Créer une règle/ }));
+    expect(screen.getByRole('checkbox', { name: /Créer une règle/ })).not.toBeChecked();
     await userEvent.click(screen.getByRole('button', { name: 'Classer' }));
 
     const hero = screen.getByRole('region', { name: 'Dépenses du mois' });
@@ -385,6 +405,11 @@ describe('classement des opérations', () => {
       within(card).getByRole('button', { name: 'Supprimer la règle « PHARMACIE »' }),
     );
     expect(within(card).getByText(/Aucune règle pour l’instant/)).toBeVisible();
+    // L'opération classée par la règle garde son classement.
+    expect(repository.data.get(HID)?.transactions[0]?.manual).toEqual({
+      kind: 'category',
+      id: 'cat-1',
+    });
   });
 });
 
@@ -542,7 +567,7 @@ describe('bilan du mois', () => {
       ],
     });
 
-  it('compare par catégorie le dépensé au prévu, et montre le reste à part', () => {
+  it('compare par catégorie le dépensé au prévu, et montre le reste à part', async () => {
     renderApp({ repository: month(), path: '/bilan', user: camille });
 
     const hero = screen.getByRole('region', { name: 'Dépensé ce mois' });
@@ -550,13 +575,30 @@ describe('bilan du mois', () => {
     expect(within(hero).getByText(euro('Prévu : 1 100,00 €'))).toBeVisible();
     expect(within(hero).getByText(/2 catégories au-delà/)).toBeVisible();
 
-    const lines = within(screen.getByRole('region', { name: 'Par catégorie' }))
-      .getAllByRole('listitem')
-      .map((li) => li.textContent);
+    const byCategory = screen.getByRole('region', { name: 'Par catégorie' });
+    const lines = [...(within(byCategory).getAllByRole('list')[0]?.children ?? [])].map(
+      (li) => li.textContent,
+    );
     expect(lines).toEqual([
-      expect.stringMatching(/^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé$/),
-      expect.stringMatching(/^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget$/),
+      expect.stringMatching(
+        /^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé1 opération/,
+      ),
+      expect.stringMatching(
+        /^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget1 opération/,
+      ),
     ]);
+    // Chaque catégorie déplie ses opérations, qui mènent à leur classement.
+    await userEvent.click(
+      within(byCategory).getByText(
+        (_, el) => el?.tagName === 'SUMMARY' && el.textContent === '1 opération de Vie courante',
+      ),
+    );
+    expect(
+      within(byCategory).getByRole('link', { name: '3 déc. · CB SUPERMARCHE' }),
+    ).toHaveAttribute('href', '/operations/a');
+    expect(
+      within(byCategory).getByRole('link', { name: '10 déc. · CB SUPERMARCHE' }),
+    ).toHaveAttribute('href', '/operations/e');
 
     const yearly = screen.getByRole('region', { name: 'Charges annuelles prélevées' });
     expect(within(yearly).getByText('Énergie')).toBeVisible();
@@ -568,6 +610,20 @@ describe('bilan du mois', () => {
       '/operations?filtre=a-classer',
     );
     expect(within(aside).getByText(euro('2 000,00 €'))).toBeVisible();
+
+    // La liste des opérations ignorées se déplie, chacune menant à son classement.
+    await userEvent.click(
+      within(aside).getByText(/Ignoré \(mouvements internes…\) · 2 opérations/),
+    );
+    const ignored = within(aside)
+      .getAllByRole('link', { name: /·/ })
+      .map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(ignored).toEqual([
+      ['2 déc. · VIR CAMILLE', '/operations/d'],
+      ['10 déc. · CB SUPERMARCHE', '/operations/e'],
+    ]);
+    expect(within(aside).getByText(euro('1 980,00 €'))).toBeVisible();
+    expect(within(aside).getByText(euro('20,00 €'))).toBeVisible();
   });
 
   it('s’affiche par catégorie sur l’accueil', async () => {

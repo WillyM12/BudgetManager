@@ -158,7 +158,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
   * automatiquement, par règle (le libellé contient X → catégorie ou charge) ;
   * par suggestion ;
   * ou placée dans **« À classer »**.
-* Classement manuel en un geste, avec proposition de créer une règle. « Ignorer » sert aux mouvements internes.
+* Classement manuel en un geste ; la création d'une règle est proposée, sans être cochée d'office. « Ignorer » sert aux mouvements internes.
 * Rapprochement automatique des virements attendus de chacun et de l'échéance du prêt. Un virement est reconnu à un mot de son libellé, propre à chaque membre ; fait à partir du 20, il compte pour le budget du mois suivant. Seul le plus gros virement de chacun par mois compte d'office ; les autres sont à classer. Les prélèvements du prêt, reconnus à leurs libellés, donnent la mensualité du budget suivant, qui ne se saisit plus à la main.
 * Filtres des opérations : recherche dans le libellé, statut, sens, catégorie ou charge, période.
 * Le **bilan mensuel** compare, par catégorie, ce qui a été dépensé au budget prévu.
@@ -171,7 +171,7 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
 ### 5.5 Règles de classement
 
 * Une règle associe un motif (le libellé contient un texte, avec éventuellement un sens débit ou crédit) à une catégorie ou à une charge.
-* Elles sont gérées dans un écran « Catégories & règles », qui indique combien d'opérations chaque règle a classées.
+* Elles sont gérées dans un écran « Catégories & règles », qui indique combien d'opérations chaque règle a classées. Supprimer une règle ne déclasse rien : les opérations qu'elle classait gardent leur classement.
 
 ### 5.6 Maison et reconnaissance de dette
 

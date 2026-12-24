@@ -1,4 +1,7 @@
-import { formatEuro, type ReviewLine, type ReviewStatus } from '@budget/core';
+import { formatEuro, type LineOperation, type ReviewLine, type ReviewStatus } from '@budget/core';
+import { dayText } from './dates';
+import { Link } from './router';
+import ui from './ui.module.css';
 import styles from './Review.module.css';
 
 function statusText(line: ReviewLine): string {
@@ -15,7 +18,37 @@ const BADGE: Record<ReviewStatus, { text: string; className: string | undefined 
   unplanned: { text: 'Sans budget', className: styles.over },
 };
 
-function Line({ line }: { line: ReviewLine }) {
+/** Opérations d'une ligne, dépliables, chacune menant à son classement. */
+function Operations({ name, operations }: { name: string; operations: readonly LineOperation[] }) {
+  const count = operations.length;
+  return (
+    <details className={styles.details}>
+      <summary>
+        {count} opération{count > 1 ? 's' : ''}
+        <span className={styles.srOnly}> de {name}</span>
+      </summary>
+      <ul className={styles.operations}>
+        {operations.map(({ transaction, amount, charge }, i) => (
+          <li key={`${transaction.id}-${String(i)}`} className={styles.aside}>
+            <Link to={`/operations/${transaction.id}`} className={ui.link}>
+              {dayText(transaction.date)} · {transaction.label}
+              {charge && <span className={styles.via}> · {charge.label}</span>}
+            </Link>
+            <span className={styles.figures}>{formatEuro(amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function Line({
+  line,
+  operations,
+}: {
+  line: ReviewLine;
+  operations?: readonly LineOperation[] | undefined;
+}) {
   const name = line.category?.name ?? 'Catégorie supprimée';
   const scale = Math.max(line.planned, line.spent);
   const fill = scale > 0 ? Math.max(line.spent, 0) / scale : 0;
@@ -47,16 +80,28 @@ function Line({ line }: { line: ReviewLine }) {
         </p>
         <span className={styles.badge}>{BADGE[line.status].text}</span>
       </div>
+      {operations && operations.length > 0 && <Operations name={name} operations={operations} />}
     </li>
   );
 }
 
 /** Lignes du bilan : dépensé face au prévu, par catégorie. */
-export function ReviewLines({ lines }: { lines: readonly ReviewLine[] }) {
+export function ReviewLines({
+  lines,
+  operations,
+}: {
+  lines: readonly ReviewLine[];
+  /** Opérations par catégorie (`lineOperations`) : chaque ligne se déplie. */
+  operations?: ReadonlyMap<string, readonly LineOperation[]>;
+}) {
   return (
     <ul className={styles.lines}>
       {lines.map((line) => (
-        <Line key={line.category?.id ?? 'supprimee'} line={line} />
+        <Line
+          key={line.category?.id ?? 'supprimee'}
+          line={line}
+          operations={operations?.get(line.category?.id ?? '')}
+        />
       ))}
     </ul>
   );

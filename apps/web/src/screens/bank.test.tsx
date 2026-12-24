@@ -648,9 +648,15 @@ describe('bilan du mois', () => {
         (_, el) => el?.tagName === 'SUMMARY' && el.textContent === '1 opération de Enfant',
       ),
     );
-    expect(within(card).getByRole('link', { name: '10 déc. · CB SUPERMARCHE' })).toHaveAttribute(
+    const byCategory = within(card).getAllByRole('list')[0] as HTMLElement;
+    expect(
+      within(byCategory).getByRole('link', { name: '10 déc. · CB SUPERMARCHE' }),
+    ).toHaveAttribute('href', '/operations/e');
+    // Les opérations ignorées se déplient aussi.
+    await userEvent.click(within(card).getByText(/Ignoré \(mouvements internes…\) · 2 opérations/));
+    expect(within(card).getByRole('link', { name: '2 déc. · VIR CAMILLE' })).toHaveAttribute(
       'href',
-      '/operations/e',
+      '/operations/d',
     );
     await userEvent.click(within(card).getByRole('link', { name: 'Voir le bilan complet' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Bilan du mois' })).toBeVisible();

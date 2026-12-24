@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/WillyM12/BudgetManager/compare/v0.9.0...v0.10.0) (2026-12-24)
+
+
+### Nouveautés
+
+* **bilan:** clôture du mois, solde du compte joint et tickets restaurant ([#36](https://github.com/WillyM12/BudgetManager/issues/36)) ([2a58b5d](https://github.com/WillyM12/BudgetManager/commit/2a58b5d98345e93957ac313331b92b01266d414d))
+* **historique:** historique des mois clôturés avec leur verdict ([fecc6ba](https://github.com/WillyM12/BudgetManager/commit/fecc6baa47ff64e9cf66619b7ae905ebd37bedc7))
+
+
+### Corrections
+
+* **bilan:** tickets restaurant de la clôture repris des revenus ([#38](https://github.com/WillyM12/BudgetManager/issues/38)) ([46b087c](https://github.com/WillyM12/BudgetManager/commit/46b087cdf7f9d4868682b80b2df43d6aa86b0f9a))
+
 ## [0.9.0](https://github.com/WillyM12/BudgetManager/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 

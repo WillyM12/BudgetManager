@@ -89,7 +89,8 @@ export function ClassifyScreen({ transactionId }: { transactionId: string }) {
   const { items } = useClassified();
   const label = useTargetLabel();
   const item = items.find((i) => i.transaction.id === transactionId);
-  const back = `/operations${params.get('filtre') ? `?filtre=${params.get('filtre') ?? ''}` : ''}`;
+  // Retour à la liste avec ses filtres (voir filtersToSearch).
+  const back = `/operations${params.size > 0 ? `?${params.toString()}` : ''}`;
 
   const categories = data.categories
     .filter((c) => !c.archived)

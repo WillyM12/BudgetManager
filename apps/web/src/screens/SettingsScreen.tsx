@@ -232,6 +232,8 @@ function HouseholdSettingsForm() {
 
   const [taxMode, setTaxMode] = useState<TaxMode>(now?.taxMode ?? 'household');
   const [rate, setRate] = useState(percentInput(now?.householdTaxRate));
+  // Libellés du prêt saisis : la mensualité vient des prélèvements, plus des réglages.
+  const loanFromBank = household.loanPatterns.length > 0;
   const [loan, setLoan] = useState(amountInput(now?.loanPayment));
   const [savings, setSavings] = useState(amountInput(now?.commonSavings));
   const [from, setFrom] = useState<string>(currentMonth);
@@ -243,7 +245,8 @@ function HouseholdSettingsForm() {
     const values = {
       // Taux individualisés : le taux du foyer ne sert pas, on garde le précédent.
       rate: taxMode === 'individual' && rate.trim() === '' ? 0 : parsePercent(rate),
-      loan: parseAmount(loan),
+      // Conservée telle quelle : elle ne sert plus qu'aux mois sans prélèvement connu.
+      loan: loanFromBank ? (now?.loanPayment ?? 0) : parseAmount(loan),
       savings: parseAmount(savings),
     };
     const next: Record<string, string> = {};
@@ -293,13 +296,21 @@ function HouseholdSettingsForm() {
           {taxMode === 'household' && (
             <Field label="Taux du foyer (%)" value={rate} onChange={setRate} error={errors.rate} />
           )}
-          <Field
-            label="Mensualité d’emprunt (€)"
-            value={loan}
-            onChange={setLoan}
-            error={errors.loan}
-          />
+          {!loanFromBank && (
+            <Field
+              label="Mensualité d’emprunt (€)"
+              value={loan}
+              onChange={setLoan}
+              error={errors.loan}
+            />
+          )}
         </div>
+        {loanFromBank && (
+          <p className={ui.sub} style={{ margin: 0 }}>
+            Mensualité d’emprunt : les prélèvements du prêt du mois précédent (voir Prêt
+            immobilier).
+          </p>
+        )}
         <div className={ui.inline}>
           <Field
             label="Épargne commune (€)"
@@ -331,7 +342,8 @@ function HouseholdSettingsForm() {
               {v.taxMode === 'individual'
                 ? 'taux individualisés'
                 : `taux du foyer ${formatPercent(v.householdTaxRate)}`}
-              , emprunt {formatEuro(v.loanPayment)}, épargne {formatEuro(v.commonSavings)}
+              {loanFromBank ? '' : `, emprunt ${formatEuro(v.loanPayment)}`}, épargne{' '}
+              {formatEuro(v.commonSavings)}
             </p>
           ))}
         </details>

@@ -17,6 +17,7 @@ export function SignIn() {
 
   return (
     <main className={styles.centered}>
+      <img className={styles.logo} src="/favicon.svg" alt="" width="96" height="96" />
       <h1 className={styles.title}>BudgetManager</h1>
       <p className={styles.lead}>Le budget du foyer, partagé entre vous deux.</p>
       <button type="button" className={styles.primary} onClick={() => void handleSignIn()}>

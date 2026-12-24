@@ -40,7 +40,9 @@
 .fill {
   height: 100%;
   border-radius: 4px;
-  background: var(--color-status-ok);
+  background: var(--color-status-ok-fill);
+  transform-origin: left;
+  animation: grow 0.9s var(--ease-out) 0.3s both;
 }
 
 .caution .fill {
@@ -48,7 +50,7 @@
 }
 
 .over .fill {
-  background: var(--color-status-over);
+  background: var(--color-status-over-fill);
 }
 
 .foot {

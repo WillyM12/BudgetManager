@@ -20,6 +20,9 @@
 
 .split > span {
   min-width: 2px;
+  border-radius: 6px;
+  transform-origin: left;
+  animation: grow 0.9s var(--ease-out) 0.3s both;
 }
 
 /* Repère des 50 % : la moitié de chacun. */
@@ -58,7 +61,7 @@
 .swatch {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: 50%;
   flex: none;
 }
 
@@ -72,30 +75,48 @@
 }
 
 /* Carte mise en avant : le chiffre clé de l'écran. */
+/* Carte mise en avant : sauge foncé, anneau décoratif en haut à droite. */
 .hero {
-  background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-strong) 100%);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--color-accent);
   color: #fff;
-  border-radius: var(--radius-lg);
-  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius-xl);
+  padding: 22px 20px;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  box-shadow: 0 8px 20px rgb(15 94 87 / 25%);
+  box-shadow: 0 10px 24px rgb(61 85 57 / 22%);
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -70px;
+  top: -80px;
+  width: 200px;
+  height: 200px;
+  border: 28px solid rgb(255 255 255 / 16%);
+  border-radius: 50%;
 }
 
 .heroLabel {
   margin: 0;
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.85;
+  color: #dce6d8;
 }
 
 .heroValue {
   margin: 0;
-  font-size: 36px;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -103,7 +124,7 @@
 .heroSub {
   margin: 0;
   font-size: 14px;
-  opacity: 0.9;
+  color: #dce6d8;
 }
 
 .memberRow {

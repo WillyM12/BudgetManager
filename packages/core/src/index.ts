@@ -14,3 +14,4 @@ export * from './pair.ts';
 export * from './review.ts';
 export * from './transfers.ts';
 export * from './versions.ts';
+export * from './reminders.ts';

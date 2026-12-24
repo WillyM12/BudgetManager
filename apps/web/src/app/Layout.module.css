@@ -36,6 +36,50 @@
   line-height: 1.15;
 }
 
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Cloche des rappels, avec leur nombre en pastille rose. */
+.bell {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(43 43 36 / 8%);
+  color: var(--color-ink);
+}
+
+.bellCount {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--color-pink);
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  animation: pop 0.4s var(--ease-out) both;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0);
+  }
+}
+
 .avatars {
   display: flex;
   gap: 6px;

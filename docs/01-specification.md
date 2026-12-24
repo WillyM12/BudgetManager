@@ -187,6 +187,18 @@ Le test unitaire vérifie ces valeurs au centime près, ainsi que les invariants
 * Mêmes fonctions, avec une mise en page adaptée : menu latéral, indicateurs en tête, tableaux complets (opérations, mensualités), filtres et reclassement en lot.
 * Écrans : accueil, opérations, charges, revenus, maison & dette, catégories & règles.
 
+### 5.8 Rappels
+
+* Une cloche, dans l'en-tête de chaque écran, compte ce qui attend une action ; elle ouvre la liste des rappels, chacun menant à l'écran où agir. Sur l'appli installée, le même nombre s'affiche en pastille sur l'icône.
+* Rappels, calculés pour le jour même à partir des seules données du foyer (`core/reminders.ts`) :
+  * opérations du compte joint à classer ;
+  * mois écoulé à clôturer, s'il a des opérations ;
+  * salaire d'un membre à saisir pour le budget du mois ;
+  * virement d'un membre absent ou incomplet, du 5 au jour de bascule (le 20) ;
+  * catégories du mois au-delà du budget ;
+  * autorisation bancaire expirée, ou qui expire dans les 7 jours.
+* Chaque rappel peut être masqué, pour les deux membres, et réaffiché. Un rappel masqué revient si sa raison change : nouvelle opération à classer, catégorie de plus au-delà du budget, autre mois, nouvelle autorisation bancaire.
+
 ## 6. Modèle de données (logique)
 
 | Entité | Attributs principaux |

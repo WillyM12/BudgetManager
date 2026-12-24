@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useHousehold } from './HouseholdContext';
 import styles from './Layout.module.css';
 import { useMonth } from './MonthContext';
+import { useAppBadge, useReminders } from './reminders';
 import { Link, useRouter } from './router';
 import ui from './ui.module.css';
 import { WriteErrorNotice } from './WriteErrorNotice';
@@ -59,6 +60,8 @@ export function Layout({
   const { members } = useHousehold();
   const { path } = useRouter();
   const current = activeTab(path);
+  const count = useReminders().filter((r) => !r.dismissed).length;
+  useAppBadge(count);
 
   return (
     <div className={styles.shell}>
@@ -86,16 +89,43 @@ export function Layout({
             <h1 className={styles.title}>{title}</h1>
           </div>
         </div>
-        <div className={styles.avatars} aria-hidden="true">
-          {members.map((m) => (
-            <span
-              key={m.id}
-              className={styles.avatar}
-              style={{ background: m.tint, color: m.color }}
+        <div className={styles.tools}>
+          <Link
+            to="/rappels"
+            className={styles.bell}
+            aria-label={count > 0 ? `Rappels : ${String(count)} en attente` : 'Rappels'}
+            aria-current={path === '/rappels' ? 'page' : undefined}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              {m.name.charAt(0).toUpperCase()}
-            </span>
-          ))}
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+            {count > 0 && (
+              <span className={styles.bellCount} aria-hidden="true">
+                {count > 9 ? '9+' : count}
+              </span>
+            )}
+          </Link>
+          <div className={styles.avatars} aria-hidden="true">
+            {members.map((m) => (
+              <span
+                key={m.id}
+                className={styles.avatar}
+                style={{ background: m.tint, color: m.color }}
+              >
+                {m.name.charAt(0).toUpperCase()}
+              </span>
+            ))}
+          </div>
         </div>
       </header>
 

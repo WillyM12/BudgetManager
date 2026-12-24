@@ -121,7 +121,15 @@ export interface Repository {
   saveHousePayment(hid: string, payment: HousePayment): Promise<void>;
   deleteHousePayment(hid: string, paymentId: string): Promise<void>;
   saveRule(hid: string, rule: Rule): Promise<void>;
-  deleteRule(hid: string, ruleId: string): Promise<void>;
+  /**
+   * Supprime une règle ; les opérations qu'elle classait (`keep`) gardent ce
+   * classement, écrit comme classement manuel.
+   */
+  deleteRule(
+    hid: string,
+    ruleId: string,
+    keep: readonly { readonly transactionId: string; readonly target: ManualTarget }[],
+  ): Promise<void>;
   /** Classement manuel d'une opération ; `null` le retire (les règles s'appliquent). */
   /** Clôture un mois : ses chiffres sont figés. */
   closeMonth(hid: string, closing: MonthClosing): Promise<void>;

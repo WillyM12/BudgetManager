@@ -12,7 +12,7 @@ import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import type { MemberView } from '../app/members';
 import { useMonth } from '../app/MonthContext';
-import { useMonthReview } from '../app/review';
+import { useLineOperations, useMonthReview } from '../app/review';
 import { ReviewLines } from '../app/ReviewLines';
 import { useRepository } from '../app/RepositoryContext';
 import { Link, useRouter } from '../app/router';
@@ -178,6 +178,7 @@ function ReviewCard() {
   const { month } = useMonth();
   const { data } = useHousehold();
   const review = useMonthReview(month);
+  const operations = useLineOperations(month);
   if (data.transactions.length === 0) return null;
   return (
     <section className={ui.card} aria-labelledby="bilan">
@@ -195,7 +196,7 @@ function ReviewCard() {
           ? 'Toutes les catégories sont dans le budget.'
           : `${String(review.overCount)} catégorie${review.overCount > 1 ? 's' : ''} au-delà du budget.`}
       </p>
-      {review.lines.length > 0 && <ReviewLines lines={review.lines} />}
+      {review.lines.length > 0 && <ReviewLines lines={review.lines} operations={operations} />}
       <Link to="/bilan" className={ui.secondary}>
         Voir le bilan complet
       </Link>

@@ -1,7 +1,7 @@
 import type { BankTransaction } from './bank.ts';
 import type { Classification } from './classify.ts';
 import type { Category, Charge } from './model.ts';
-import { monthReview } from './review.ts';
+import { ignoredOperations, jointChargesAt, lineOperations, monthReview } from './review.ts';
 
 const MONTH = '2026-12';
 
@@ -207,6 +207,104 @@ describe('bilan du mois', () => {
     });
     expect(review.lines).toEqual([]);
     expect(review).toMatchObject({ planned: 0, spent: 0, overCount: 0 });
+  });
+});
+
+describe('opérations des lignes du bilan', () => {
+  it('rangent chaque opération dans sa catégorie, par date', () => {
+    const map = lineOperations({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [
+        charge('cantine', 80, { categoryId: 'enfant' }),
+        charge('energie', 1200, { periodicity: 'yearly' }),
+        charge('orpheline', 10, { categoryId: 'disparue' }),
+      ],
+      items: [
+        item(-412.5, to('courses'), `${MONTH}-12`),
+        item(12.8, to('courses'), `${MONTH}-03`),
+        item(-80, toCharge('cantine')),
+        item(-100, toCharge('energie')), // annuelle : à part
+        item(-10, toCharge('orpheline')),
+        item(-5, toCharge('supprimee')),
+        item(-7, to('disparue')),
+        item(-9, { status: 'unclassified' }),
+        item(-25, to('courses'), '2026-11-28'), // autre mois
+      ],
+    });
+    expect([...map.keys()]).toEqual(['courses', 'enfant', '']);
+    expect(map.get('courses')?.map((o) => [o.transaction.date, o.amount])).toEqual([
+      [`${MONTH}-03`, -12.8],
+      [`${MONTH}-12`, 412.5],
+    ]);
+    expect(map.get('enfant')?.[0]?.charge?.id).toBe('cantine');
+    expect(map.get('')?.map((o) => [o.amount, o.charge?.id])).toEqual([
+      [10, 'orpheline'],
+      [5, undefined],
+      [7, undefined],
+    ]);
+  });
+});
+
+describe('charges proposées au classement', () => {
+  it('ne gardent que les charges communes du compte joint, en cours ce mois-ci', () => {
+    const list = jointChargesAt(
+      [
+        charge('frais bancaires', 8),
+        charge('frais bancaires perso', 4, { owner: { memberId: 'uid-membre-a' } }),
+        charge('mutuelle', 55, { payer: { memberId: 'uid-membre-b' } }),
+        // Scindée en novembre : l'ancienne version n'est plus proposée.
+        charge('assurance', 30, { versions: [{ from: '2026-01', to: '2026-10', amount: 30 }] }),
+        charge('assurance bis', 32, {
+          label: 'assurance',
+          versions: [{ from: '2026-11', amount: 32 }],
+        }),
+        charge('cadeaux', 300, {
+          periodicity: 'once',
+          versions: [{ from: '2027-01', amount: 300 }],
+        }),
+        charge('voyage', 900, {
+          periodicity: 'once',
+          versions: [{ from: '2026-08', amount: 900 }],
+        }),
+      ],
+      MONTH,
+    );
+    expect(list.map((c) => c.id)).toEqual(['assurance bis', 'cadeaux', 'frais bancaires']);
+  });
+});
+
+describe('opérations ignorées', () => {
+  it('listent par date celles du mois, avec la part ignorée d’une répartition', () => {
+    const split = item(
+      -84.27,
+      {
+        status: 'manual',
+        target: {
+          kind: 'split',
+          parts: [
+            { target: { kind: 'category', id: 'courses' }, amount: 64.27 },
+            { target: { kind: 'ignore' }, amount: 20 },
+          ],
+        },
+      },
+      `${MONTH}-15`,
+    );
+    const ignore = { status: 'manual', target: { kind: 'ignore' } } as const;
+    const list = ignoredOperations(
+      [
+        split,
+        item(1980, ignore, `${MONTH}-03`),
+        item(-250, ignore, '2026-11-30'), // autre mois
+        item(-12, { status: 'unclassified' }),
+        item(-9, { status: 'manual', target: { kind: 'category', id: 'courses' } }),
+      ],
+      MONTH,
+    );
+    expect(list.map((i) => [i.transaction.date, i.amount])).toEqual([
+      [`${MONTH}-03`, 1980],
+      [`${MONTH}-15`, 20],
+    ]);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   classify,
   effectiveRules,
   normalize,
+  classificationsOfRule,
   ruleCounts,
   ruleFromDoc,
   ruleToDoc,
@@ -104,6 +105,21 @@ describe('classement', () => {
       rules,
     );
     expect([...counts]).toEqual([['courses', 2]]);
+  });
+
+  it('retrouve les classements d’une règle, à garder quand elle est supprimée', () => {
+    const kept = classificationsOfRule(
+      [
+        tx('1', 'SUPERMARCHE NORD', -1),
+        tx('2', 'SUPERMARCHE SUD', -1, { manual: { kind: 'ignore' } }),
+        tx('3', 'BOULANGERIE', -1),
+      ],
+      rules,
+      'courses',
+    );
+    expect(kept).toEqual([
+      { transactionId: '1', target: rules.find((r) => r.id === 'courses')?.target },
+    ]);
   });
 });
 

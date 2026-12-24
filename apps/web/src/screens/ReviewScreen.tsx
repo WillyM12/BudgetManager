@@ -1,13 +1,15 @@
-import { formatEuro, formatMonth } from '@budget/core';
+import { formatEuro, formatMonth, ignoredOperations } from '@budget/core';
+import { useClassified } from '../app/classification';
 import { useMonthBudget } from '../app/budget';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import { useMonth } from '../app/MonthContext';
-import { useMonthReview } from '../app/review';
+import { useLineOperations, useMonthReview } from '../app/review';
 import { Link } from '../app/router';
 import ui from '../app/ui.module.css';
 import { Hero } from '../app/Visuals';
 import styles from '../app/Review.module.css';
+import { dayText } from '../app/dates';
 import { ReviewLines } from '../app/ReviewLines';
 import { ClosingCard } from './ClosingCard';
 
@@ -17,6 +19,9 @@ export function ReviewScreen() {
   const { month } = useMonth();
   const { data } = useHousehold();
   const review = useMonthReview(month);
+  const { items } = useClassified();
+  const ignored = ignoredOperations(items, month);
+  const operations = useLineOperations(month);
   const budget = useMonthBudget(month);
   const loanFromBank =
     budget.status === 'ready' && budget.assembly.loanSource.kind === 'bank'
@@ -52,7 +57,7 @@ export function ReviewScreen() {
         {review.lines.length === 0 ? (
           <p className={ui.sub}>Ni budget prévu ni dépense ce mois-ci.</p>
         ) : (
-          <ReviewLines lines={review.lines} />
+          <ReviewLines lines={review.lines} operations={operations} />
         )}
       </section>
 
@@ -123,9 +128,26 @@ export function ReviewScreen() {
               </li>
             )}
             {review.ignored > 0 && (
-              <li className={styles.aside}>
-                <span>Ignoré (mouvements internes…)</span>
-                <span className={styles.figures}>{formatEuro(review.ignored)}</span>
+              <li>
+                <details>
+                  <summary className={styles.aside}>
+                    <span>
+                      Ignoré (mouvements internes…)
+                      {ignored.length > 0 && ` · ${plural(ignored.length, 'opération')}`}
+                    </span>
+                    <span className={styles.figures}>{formatEuro(review.ignored)}</span>
+                  </summary>
+                  <ul className={styles.ignored}>
+                    {ignored.map(({ transaction, amount }) => (
+                      <li key={transaction.id} className={styles.aside}>
+                        <Link to={`/operations/${transaction.id}`} className={ui.link}>
+                          {dayText(transaction.date)} · {transaction.label}
+                        </Link>
+                        <span className={styles.figures}>{formatEuro(amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </li>
             )}
           </ul>

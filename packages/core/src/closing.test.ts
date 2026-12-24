@@ -6,7 +6,6 @@ import {
   jointBalanceAt,
   lastDayOfMonth,
   mealVouchersUsed,
-  previousCardBalances,
   totalMealVouchersUsed,
   type MonthClosing,
 } from './closing.ts';
@@ -120,8 +119,6 @@ describe('clôture du mois', () => {
         ],
       },
     });
-    expect(previousCardBalances([back], '2026-12')).toEqual({ [A]: 20 });
-    expect(previousCardBalances([back], '2027-01')).toEqual({});
   });
 
   it('lit un document incomplet avec des valeurs sûres', () => {

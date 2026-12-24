@@ -589,8 +589,8 @@ describe('bilan du mois', () => {
 });
 
 describe('clôture du mois', () => {
-  // Décembre : Camille a reçu 20 TR de 8 € (budget de décembre, revenus de novembre).
-  function december() {
+  // Camille reçoit des TR de 8 € ; le solde de sa carte est saisi avec ses revenus.
+  function december(card: { november?: number; december?: number } = {}) {
     const repository = household({
       connection: { ...connection, balance: { amount: 1000, date: '2027-01-04' } },
       transactions: [
@@ -604,22 +604,34 @@ describe('clôture du mois', () => {
     });
     const data = repository.data.get(HID);
     if (data) {
+      const balance = (value: number | undefined) =>
+        value === undefined ? {} : { mealVoucherCardBalance: value };
       repository.data.set(HID, {
         ...data,
         memberSettings: data.memberSettings.map((m) =>
           m.memberId === UID_A ? { ...m, mealVoucherValue: 8 } : m,
         ),
-        incomes: data.incomes.map((i) =>
-          i.memberId === UID_A ? { ...i, mealVoucherCount: 20 } : i,
-        ),
+        incomes: [
+          ...data.incomes.map((i) =>
+            i.memberId === UID_A ? { ...i, mealVoucherCount: 20, ...balance(card.november) } : i,
+          ),
+          {
+            memberId: UID_A,
+            month: '2026-12',
+            salary: 3000,
+            taxableIncome: 2800,
+            mealVoucherCount: 20,
+            ...balance(card.december),
+          },
+        ],
       });
     }
     return repository;
   }
 
-  it('fige le bilan avec la part des tickets restaurant, puis se rouvre', async () => {
+  it('fige le bilan avec les TR dépensés d’après les revenus, puis se rouvre', async () => {
     vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
-    const repository = december();
+    const repository = december({ november: 10, december: 40 });
     renderApp({ repository, path: '/', user: camille });
 
     await userEvent.click(screen.getByRole('button', { name: 'Clôturer décembre 2026' }));
@@ -629,21 +641,13 @@ describe('clôture du mois', () => {
     expect(
       within(card).getByText('1 opération est encore à classer : elle restera hors bilan.'),
     ).toBeVisible();
-    expect(within(card).getByText(euro('Reçus pour ce mois : 160,00 €'))).toBeVisible();
-
-    const end = within(card).getByLabelText('Solde de la carte TR de Camille au 31 déc. (€)');
-    await userEvent.type(end, 'beaucoup');
-    await userEvent.click(within(card).getByRole('button', { name: 'Clôturer le mois' }));
-    expect(within(card).getByText('Solde attendu, en euros.')).toBeVisible();
-    await userEvent.clear(end);
-    await userEvent.type(end, '200');
-    await userEvent.click(within(card).getByRole('button', { name: 'Clôturer le mois' }));
+    // 10 € au début + 160 € reçus − 40 € à la fin, comme dans Revenus.
     expect(
-      within(card).getByText('Plus que les TR disponibles : vérifiez les soldes.'),
-    ).toBeVisible();
-    await userEvent.clear(end);
-    await userEvent.type(end, '30');
-    expect(within(card).getByText(euro('130,00 €'))).toBeVisible();
+      within(card)
+        .getByText(/^Solde au début du mois/)
+        .textContent.replace(/\s/g, ' '),
+    ).toBe('Solde au début du mois 10,00 € + reçus 160,00 € − solde au 31 déc. 40,00 €');
+    expect(within(card).queryByRole('textbox')).toBeNull();
     expect(within(card).getByLabelText('Courses payées en tickets restaurant')).toHaveValue(
       'cat-1',
     );
@@ -656,14 +660,14 @@ describe('clôture du mois', () => {
         closedBy: UID_A,
         jointBalance: 800,
         mealVoucherCategoryId: 'cat-1',
-        mealVoucherCards: { [UID_A]: { startBalance: 0, received: 160, endBalance: 30 } },
+        mealVoucherCards: { [UID_A]: { startBalance: 10, received: 160, endBalance: 40 } },
       }),
     ]);
     const closed = screen.getByRole('region', { name: 'Mois clôturé' });
     expect(within(closed).getByText(/Clôturé le .* par Camille/)).toBeVisible();
     expect(
       within(closed).getByText(
-        euro('Tickets restaurant de Camille : 130,00 € dépensés, 30,00 € reportés'),
+        euro('Tickets restaurant de Camille : 130,00 € dépensés, 40,00 € reportés'),
       ),
     ).toBeVisible();
     const hero = screen.getByRole('region', { name: 'Dépensé ce mois' });
@@ -690,7 +694,38 @@ describe('clôture du mois', () => {
     expect(screen.getByRole('region', { name: 'Clôturer décembre 2026' })).toBeVisible();
   });
 
-  it('reprend le solde de carte du mois précédent, et attend la fin du mois', async () => {
+  it('renvoie vers les revenus quand le solde de la carte manque ou ne colle pas', async () => {
+    vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
+    const repository = december({ december: 500 });
+    renderApp({ repository, path: '/bilan', user: camille });
+    await userEvent.click(screen.getByRole('button', { name: 'Mois précédent' }));
+    const card = screen.getByRole('region', { name: 'Clôturer décembre 2026' });
+    expect(within(card).getByText(/dépasse les TR disponibles/)).toBeVisible();
+    expect(within(card).getByRole('button', { name: 'Clôturer le mois' })).toBeDisabled();
+
+    await act(async () => {
+      await repository.saveIncome(HID, {
+        memberId: UID_A,
+        month: '2026-12',
+        salary: 3000,
+        taxableIncome: 2800,
+        mealVoucherCount: 20,
+      });
+    });
+    expect(
+      within(card).getByText(
+        'Le solde de sa carte au 31 déc. n’est pas encore saisi avec ses revenus.',
+      ),
+    ).toBeVisible();
+    expect(within(card).getByRole('button', { name: 'Clôturer le mois' })).toBeDisabled();
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Saisir les revenus de décembre 2026' }),
+    );
+    expect(screen.getByRole('heading', { name: 'Revenus' })).toBeVisible();
+    expect(screen.getByText('Budget de janvier 2027')).toBeVisible();
+  });
+
+  it('attend la fin du mois, et montre un mois clôturé par l’autre membre', async () => {
     vi.setSystemTime(new Date('2027-01-05T12:00:00Z'));
     const repository = december();
     await repository.closeMonth(HID, {
@@ -699,7 +734,7 @@ describe('clôture du mois', () => {
       closedBy: UID_B,
       jointBalance: null,
       mealVoucherCategoryId: null,
-      mealVoucherCards: { [UID_A]: { startBalance: 0, received: 0, endBalance: 12 } },
+      mealVoucherCards: {},
       transfers: {},
       loanPayment: 0,
       review: {
@@ -714,28 +749,15 @@ describe('clôture du mois', () => {
         loan: null,
       },
     });
-    renderApp({ repository, path: '/', user: camille });
-    await userEvent.click(screen.getByRole('button', { name: 'Clôturer décembre 2026' }));
-    const card = screen.getByRole('region', { name: 'Clôturer décembre 2026' });
+    renderApp({ repository, path: '/bilan', user: camille });
     expect(
-      within(card).getByText(
-        euro('Reçus pour ce mois : 160,00 € · solde au début du mois : 12,00 €'),
-      ),
+      screen.getByText('La clôture du mois sera possible à partir du 1er février 2027.'),
     ).toBeVisible();
-    expect(within(card).queryByLabelText(/au début du mois/)).toBeNull();
-
-    // Novembre, clôturé par Dominique, sans solde connu.
+    await userEvent.click(screen.getByRole('button', { name: 'Mois précédent' }));
     await userEvent.click(screen.getByRole('button', { name: 'Mois précédent' }));
     const closed = screen.getByRole('region', { name: 'Mois clôturé' });
     expect(within(closed).getByText(/par Dominique/)).toBeVisible();
     expect(within(closed).getByText('non connu')).toBeVisible();
-
-    // Janvier n'est pas terminé.
-    await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Mois suivant' }));
-    expect(
-      screen.getByText('La clôture du mois sera possible à partir du 1er février 2027.'),
-    ).toBeVisible();
   });
 });
 

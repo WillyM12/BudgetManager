@@ -3,12 +3,12 @@
  * un mois terminé, et le mois clôturé s'il l'est déjà.
  */
 import {
+  addMonths,
   isClosable,
   jointBalanceAt,
   lastDayOfMonth,
   memberTransfers,
   monthReview,
-  previousCardBalances,
   totalMealVouchersUsed,
   valueAt,
   type MealVoucherCard,
@@ -27,13 +27,14 @@ export function today(now = new Date()): string {
   return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** Carte TR d'un membre à saisir à la clôture. */
+/**
+ * Carte TR d'un membre, d'après ses revenus (écran Revenus) : solde de fin du
+ * mois précédent, TR reçus dans le mois et solde de fin du mois.
+ */
 export interface CardToClose {
   readonly member: MemberView;
-  /** TR reçus pour le budget du mois. */
-  readonly received: number;
-  /** Solde de fin du mois précédent clôturé ; `null` : à saisir. */
-  readonly startBalance: number | null;
+  /** Soldes et TR reçus ; `null` : solde de fin de mois pas encore saisi. */
+  readonly card: MealVoucherCard | null;
 }
 
 export interface ClosingState {
@@ -45,9 +46,8 @@ export interface ClosingState {
   readonly cards: readonly CardToClose[];
   /** Catégorie proposée pour les courses payées en TR. */
   readonly defaultCategoryId: string | null;
-  /** Fige le mois avec les soldes de carte saisis. */
+  /** Fige le mois. */
   readonly build: (input: {
-    readonly cards: Readonly<Record<string, MealVoucherCard>>;
     readonly categoryId: string | null;
     readonly closedBy: string;
   }) => MonthClosing;
@@ -65,24 +65,34 @@ export function useClosing(month: MonthKey): ClosingState {
       ? jointBalanceAt(connection.balance, data.transactions, month)
       : null;
 
-    const results = budget.status === 'ready' ? budget.result.members : [];
-    const previous = previousCardBalances(data.months, month);
+    // Comme l'écran Revenus : solde précédent + TR reçus − solde de fin du mois.
+    const income = (memberId: string, m: MonthKey) =>
+      data.incomes.find((i) => i.memberId === memberId && i.month === m);
     const cards = members
-      .map((member): CardToClose => {
-        const startBalance = previous[member.id];
+      .map((member): CardToClose & { value: number } => {
+        const value =
+          valueAt(
+            data.memberSettings.filter((s) => s.memberId === member.id),
+            month,
+          )?.mealVoucherValue ?? 0;
+        const current = income(member.id, month);
+        const endBalance = current?.mealVoucherCardBalance;
         return {
           member,
-          received: results.find((r) => r.id === member.id)?.mealVouchers ?? 0,
-          startBalance: startBalance ?? null,
+          value,
+          card:
+            endBalance === undefined
+              ? null
+              : {
+                  startBalance:
+                    income(member.id, addMonths(month, -1))?.mealVoucherCardBalance ?? 0,
+                  received: (current?.mealVoucherCount ?? 0) * value,
+                  endBalance,
+                },
         };
       })
-      .filter(({ member, received, startBalance }) => {
-        const settings = valueAt(
-          data.memberSettings.filter((s) => s.memberId === member.id),
-          month,
-        );
-        return received > 0 || (startBalance ?? 0) > 0 || (settings?.mealVoucherValue ?? 0) > 0;
-      });
+      .filter(({ value, card }) => value > 0 || card !== null)
+      .map(({ member, card }) => ({ member, card }));
 
     // La catégorie de la dernière clôture, sinon « Vie courante », sinon la première.
     const active = data.categories.filter((c) => !c.archived).toSorted((a, b) => a.order - b.order);
@@ -96,10 +106,14 @@ export function useClosing(month: MonthKey): ClosingState {
       null;
 
     const loanPayment = budget.status === 'ready' ? budget.assembly.input.household.loanPayment : 0;
+    const results = budget.status === 'ready' ? budget.result.members : [];
     const expected = results.map((r) => ({ memberId: r.id, amount: r.transfer }));
     const received = memberTransfers(month, expected, items);
 
-    const build: ClosingState['build'] = ({ cards: entered, categoryId, closedBy }) => {
+    const entered = Object.fromEntries(
+      cards.flatMap(({ member, card }) => (card ? [[member.id, card] as const] : [])),
+    );
+    const build: ClosingState['build'] = ({ categoryId, closedBy }) => {
       const used = totalMealVouchersUsed(entered);
       return {
         month,

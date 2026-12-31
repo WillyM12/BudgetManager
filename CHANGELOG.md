@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/WillyM12/BudgetManager/compare/v1.0.0...v1.1.0) (2026-12-31)
+
+
+### Nouveautés
+
+* **bilan:** détail de chaque catégorie par charge ([d8608ba](https://github.com/WillyM12/BudgetManager/commit/d8608bae086eea7a9882aeb41f6c1339fb4fcb89))
+
 ## [1.0.0](https://github.com/WillyM12/BudgetManager/compare/v0.11.0...v1.0.0) (2026-12-24)
 
 

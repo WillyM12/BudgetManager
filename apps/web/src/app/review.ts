@@ -1,9 +1,11 @@
 import {
   lineOperations,
+  lineParts,
   monthReview,
   type LineOperation,
   type MonthKey,
   type MonthReview,
+  type ReviewPart,
 } from '@budget/core';
 import { useMemo } from 'react';
 import { useMonthBudget } from './budget';
@@ -41,6 +43,16 @@ export function useLineOperations(month: MonthKey): ReadonlyMap<string, readonly
   const { items } = useClassified();
   return useMemo(
     () => lineOperations({ month, categories: data.categories, charges: data.charges, items }),
+    [month, data.categories, data.charges, items],
+  );
+}
+
+/** Détail des lignes du bilan par charge (`lineParts`), puis « Autre ». */
+export function useLineParts(month: MonthKey): ReadonlyMap<string, readonly ReviewPart[]> {
+  const { data } = useHousehold();
+  const { items } = useClassified();
+  return useMemo(
+    () => lineParts({ month, categories: data.categories, charges: data.charges, items }),
     [month, data.categories, data.charges, items],
   );
 }

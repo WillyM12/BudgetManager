@@ -3,7 +3,7 @@ import { useMonthBudget } from '../app/budget';
 import { useHousehold } from '../app/HouseholdContext';
 import { Layout } from '../app/Layout';
 import { useMonth } from '../app/MonthContext';
-import { useLineOperations, useMonthReview } from '../app/review';
+import { useLineOperations, useLineParts, useMonthReview } from '../app/review';
 import { Link } from '../app/router';
 import ui from '../app/ui.module.css';
 import { Hero } from '../app/Visuals';
@@ -19,6 +19,7 @@ export function ReviewScreen() {
   const { data } = useHousehold();
   const review = useMonthReview(month);
   const operations = useLineOperations(month);
+  const parts = useLineParts(month);
   const budget = useMonthBudget(month);
   const loanFromBank =
     budget.status === 'ready' && budget.assembly.loanSource.kind === 'bank'
@@ -54,7 +55,7 @@ export function ReviewScreen() {
         {review.lines.length === 0 ? (
           <p className={ui.sub}>Ni budget prévu ni dépense ce mois-ci.</p>
         ) : (
-          <ReviewLines lines={review.lines} operations={operations} />
+          <ReviewLines lines={review.lines} operations={operations} parts={parts} />
         )}
       </section>
 

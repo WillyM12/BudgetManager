@@ -593,9 +593,21 @@ describe('bilan du mois', () => {
         (_, el) => el?.tagName === 'SUMMARY' && el.textContent === '1 opération de Vie courante',
       ),
     );
+    // Rangées par charge, chacune sous sa jauge ; ce qui est classé dans la
+    // catégorie seule va dans « Autre ».
+    const detail = within(byCategory).getByRole('list', { name: 'Détail de Vie courante' });
+    expect([...detail.children].map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/^Courses0,00\s€ \/ 1\s100,00\s€$/),
+      expect.stringMatching(/^Autre1\s180,00\s€3 déc\. · CB SUPERMARCHE1\s180,00\s€$/),
+    ]);
+    expect(within(detail).getByRole('link', { name: '3 déc. · CB SUPERMARCHE' })).toHaveAttribute(
+      'href',
+      '/operations/a',
+    );
+    // Sans charge (Enfant), les opérations restent en liste simple.
     expect(
-      within(byCategory).getByRole('link', { name: '3 déc. · CB SUPERMARCHE' }),
-    ).toHaveAttribute('href', '/operations/a');
+      within(byCategory).queryByRole('list', { name: 'Détail de Enfant' }),
+    ).not.toBeInTheDocument();
     expect(
       within(byCategory).getByRole('link', { name: '10 déc. · CB SUPERMARCHE' }),
     ).toHaveAttribute('href', '/operations/e');

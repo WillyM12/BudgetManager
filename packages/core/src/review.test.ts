@@ -1,7 +1,13 @@
 import type { BankTransaction } from './bank.ts';
 import type { Classification } from './classify.ts';
 import type { Category, Charge } from './model.ts';
-import { ignoredOperations, jointChargesAt, lineOperations, monthReview } from './review.ts';
+import {
+  ignoredOperations,
+  jointChargesAt,
+  lineOperations,
+  lineParts,
+  monthReview,
+} from './review.ts';
 
 const MONTH = '2026-12';
 
@@ -344,5 +350,66 @@ describe('tickets restaurant dans le bilan', () => {
     });
     expect(none.lines[0]).not.toHaveProperty('mealVouchers');
     expect(none.mealVouchers).toBe(0);
+  });
+});
+
+describe('détail du bilan par charge', () => {
+  it('donne, par catégorie, chaque charge puis « Autre » pour le reste', () => {
+    const plein = charge('Plein d’essence', 120, { categoryId: 'autre' });
+    const supermarche = charge('Supermarché', 500);
+    const marche = charge('Marché', 100);
+    const parts = lineParts({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [
+        supermarche,
+        marche,
+        plein,
+        // Hors bilan : annuelle, perso, ou sans montant ce mois-ci.
+        charge('fonciere', 1270, { periodicity: 'yearly' }),
+        charge('perso', 50, { owner: { memberId: 'uid-membre-a' } }),
+        charge('ancienne', 30, { versions: [{ from: '2026-01', to: '2026-06', amount: 30 }] }),
+      ],
+      items: [
+        item(-312.4, toCharge('Supermarché')),
+        item(-45, to('courses')),
+        item(5, to('courses')), // remboursement
+        item(-1270, toCharge('fonciere')),
+        item(-60, {
+          status: 'manual',
+          target: {
+            kind: 'split',
+            parts: [
+              { target: { kind: 'charge', id: 'Marché' }, amount: 40 },
+              { target: { kind: 'ignore' }, amount: 20 },
+            ],
+          },
+        }),
+        item(-9.9, toCharge('supprimee')), // charge disparue
+        item(-8, to('disparue')), // catégorie disparue
+        item(-20, toCharge('Marché'), '2026-11-30'), // autre mois
+        item(-7, { status: 'unclassified' }),
+      ],
+    });
+
+    expect(Object.fromEntries(parts)).toEqual({
+      courses: [
+        { charge: marche, planned: 100, spent: 40 },
+        { charge: supermarche, planned: 500, spent: 312.4 },
+        { charge: null, planned: 0, spent: 40 },
+      ],
+      autre: [{ charge: plein, planned: 120, spent: 0 }],
+      '': [{ charge: null, planned: 0, spent: 17.9 }],
+    });
+  });
+
+  it('omet une charge revenue à zéro, et une catégorie sans rien', () => {
+    const parts = lineParts({
+      month: MONTH,
+      categories: CATEGORIES,
+      charges: [charge('zero', 0)],
+      items: [item(-10, to('enfant')), item(10, to('enfant'))],
+    });
+    expect(parts.size).toBe(0);
   });
 });

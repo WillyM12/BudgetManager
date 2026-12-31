@@ -165,6 +165,73 @@ details[open] > summary.aside > span:first-child::before {
   font-size: 14px;
 }
 
+/* Opérations dépliées d'une catégorie, rangées par charge. */
+.parts {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 2px solid var(--color-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: 14px;
+}
+
+.partName {
+  font-weight: 600;
+}
+
+/* Les opérations d'une charge, sous sa jauge. */
+.part .operations {
+  margin-top: 4px;
+  padding-left: 0;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Petite jauge d'une charge : ses propres couleurs, indépendantes de la catégorie. */
+.partTrack {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-subtle);
+}
+
+.partFill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-status-ok-fill);
+  transform-origin: left;
+  animation: grow 0.9s var(--ease-out) 0.4s both;
+}
+
+.partCaution .partFill {
+  background: var(--color-status-caution-fill);
+}
+
+.partOver .partFill {
+  background: var(--color-status-over-fill);
+}
+
+.partMark {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-ink);
+}
+
+.partOver > .aside > .figures {
+  color: var(--color-status-over);
+  font-weight: 600;
+}
+
 .via {
   color: var(--color-muted);
 }

@@ -1,5 +1,6 @@
 import {
   formatEuro,
+  REVIEW_WARNING_RATIO,
   type LineOperation,
   type ReviewLine,
   type ReviewPart,
@@ -48,6 +49,41 @@ function Operations({ name, operations }: { name: string; operations: readonly L
   );
 }
 
+/** Statut d'une sous-ligne : comme une catégorie, sans jauge quand rien n'est prévu. */
+function partClass(planned: number, spent: number): string {
+  if (planned <= 0) return '';
+  if (spent > planned) return styles.partOver ?? '';
+  return spent >= planned * REVIEW_WARNING_RATIO ? (styles.partCaution ?? '') : '';
+}
+
+/** Sous-ligne : dépensé face au prévu, avec une petite jauge si un budget est prévu. */
+function Part({ label, planned, spent }: { label: string; planned: number; spent: number }) {
+  const scale = Math.max(planned, spent);
+  const fill = scale > 0 ? Math.max(spent, 0) / scale : 0;
+  return (
+    <li className={`${styles.part} ${partClass(planned, spent)}`}>
+      <div className={styles.aside}>
+        <span>{label}</span>
+        <span className={styles.figures}>
+          {formatEuro(spent)}
+          {planned > 0 && <span> / {formatEuro(planned)}</span>}
+        </span>
+      </div>
+      {planned > 0 && (
+        <div className={styles.partTrack} aria-hidden="true">
+          <div className={styles.partFill} style={{ width: `${String(fill * 100)}%` }} />
+          {spent > planned && (
+            <div
+              className={styles.partMark}
+              style={{ left: `${String((planned / scale) * 100)}%` }}
+            />
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
 /**
  * Dépensé de chaque charge de la catégorie face à son prévu, puis « Autre » :
  * ce qui est classé directement dans la catégorie. Sans charge, rien à détailler.
@@ -65,23 +101,14 @@ function Parts({
   return (
     <ul className={styles.parts} aria-label={`Détail de ${name}`}>
       {parts.map(({ charge, planned, spent }) => (
-        <li
+        <Part
           key={charge?.id ?? 'autre'}
-          className={`${styles.aside} ${planned > 0 && spent > planned ? styles.partOver : ''}`}
-        >
-          <span>{charge?.label ?? 'Autre'}</span>
-          <span className={styles.figures}>
-            {formatEuro(spent)}
-            {planned > 0 && <span> / {formatEuro(planned)}</span>}
-          </span>
-        </li>
+          label={charge?.label ?? 'Autre'}
+          planned={planned}
+          spent={spent}
+        />
       ))}
-      {mealVouchers ? (
-        <li className={styles.aside}>
-          <span>Tickets restaurant</span>
-          <span className={styles.figures}>{formatEuro(mealVouchers)}</span>
-        </li>
-      ) : null}
+      {mealVouchers ? <Part label="Tickets restaurant" planned={0} spent={mealVouchers} /> : null}
     </ul>
   );
 }

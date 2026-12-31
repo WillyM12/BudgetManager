@@ -165,6 +165,23 @@ details[open] > summary.aside > span:first-child::before {
   font-size: 14px;
 }
 
+/* Détail d'une catégorie par charge, sous sa jauge. */
+.parts {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 2px 0 2px var(--space-3);
+  border-left: 2px solid var(--color-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.partOver .figures {
+  color: var(--color-status-over);
+  font-weight: 600;
+}
+
 .via {
   color: var(--color-muted);
 }

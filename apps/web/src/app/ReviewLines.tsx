@@ -1,4 +1,10 @@
-import { formatEuro, type LineOperation, type ReviewLine, type ReviewStatus } from '@budget/core';
+import {
+  formatEuro,
+  type LineOperation,
+  type ReviewLine,
+  type ReviewPart,
+  type ReviewStatus,
+} from '@budget/core';
 import { dayText } from './dates';
 import { Link } from './router';
 import ui from './ui.module.css';
@@ -42,12 +48,52 @@ function Operations({ name, operations }: { name: string; operations: readonly L
   );
 }
 
+/**
+ * Dépensé de chaque charge de la catégorie face à son prévu, puis « Autre » :
+ * ce qui est classé directement dans la catégorie. Sans charge, rien à détailler.
+ */
+function Parts({
+  name,
+  parts,
+  mealVouchers,
+}: {
+  name: string;
+  parts: readonly ReviewPart[];
+  mealVouchers: number | undefined;
+}) {
+  if (!parts.some((p) => p.charge !== null)) return null;
+  return (
+    <ul className={styles.parts} aria-label={`Détail de ${name}`}>
+      {parts.map(({ charge, planned, spent }) => (
+        <li
+          key={charge?.id ?? 'autre'}
+          className={`${styles.aside} ${planned > 0 && spent > planned ? styles.partOver : ''}`}
+        >
+          <span>{charge?.label ?? 'Autre'}</span>
+          <span className={styles.figures}>
+            {formatEuro(spent)}
+            {planned > 0 && <span> / {formatEuro(planned)}</span>}
+          </span>
+        </li>
+      ))}
+      {mealVouchers ? (
+        <li className={styles.aside}>
+          <span>Tickets restaurant</span>
+          <span className={styles.figures}>{formatEuro(mealVouchers)}</span>
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
 function Line({
   line,
   operations,
+  parts,
 }: {
   line: ReviewLine;
   operations?: readonly LineOperation[] | undefined;
+  parts?: readonly ReviewPart[] | undefined;
 }) {
   const name = line.category?.name ?? 'Catégorie supprimée';
   const scale = Math.max(line.planned, line.spent);
@@ -80,6 +126,7 @@ function Line({
         </p>
         <span className={styles.badge}>{BADGE[line.status].text}</span>
       </div>
+      {parts && <Parts name={name} parts={parts} mealVouchers={line.mealVouchers} />}
       {operations && operations.length > 0 && <Operations name={name} operations={operations} />}
     </li>
   );
@@ -89,10 +136,13 @@ function Line({
 export function ReviewLines({
   lines,
   operations,
+  parts,
 }: {
   lines: readonly ReviewLine[];
   /** Opérations par catégorie (`lineOperations`) : chaque ligne se déplie. */
   operations?: ReadonlyMap<string, readonly LineOperation[]>;
+  /** Détail par charge (`lineParts`), sous chaque ligne. */
+  parts?: ReadonlyMap<string, readonly ReviewPart[]>;
 }) {
   return (
     <ul className={styles.lines}>
@@ -101,6 +151,7 @@ export function ReviewLines({
           key={line.category?.id ?? 'supprimee'}
           line={line}
           operations={operations?.get(line.category?.id ?? '')}
+          parts={parts?.get(line.category?.id ?? '')}
         />
       ))}
     </ul>

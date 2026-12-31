@@ -135,6 +135,70 @@ export function lineOperations(
   return result;
 }
 
+/** Sous-ligne d'une catégorie du bilan : une charge, ou le reste (« Autre »). */
+export interface ReviewPart {
+  /** `null` : dépenses classées directement dans la catégorie, sans charge. */
+  readonly charge: Charge | null;
+  readonly planned: number;
+  readonly spent: number;
+}
+
+/**
+ * Détail de chaque ligne du bilan par charge, par identifiant de catégorie
+ * (`''` pour une destination disparue) : prévu et dépensé de chaque charge, par
+ * ordre alphabétique, puis « Autre » pour ce qui est classé directement dans la
+ * catégorie. Comme le bilan : les charges annuelles restent à part.
+ */
+export function lineParts(
+  input: Pick<ReviewInput, 'month' | 'categories' | 'charges' | 'items'>,
+): ReadonlyMap<string, readonly ReviewPart[]> {
+  const categoryIds = new Set(input.categories.map((c) => c.id));
+  const chargeById = new Map(input.charges.map((c) => [c.id, c]));
+  const known = (id: string) => (categoryIds.has(id) ? id : '');
+  // Montants en centimes, par catégorie puis par charge (null : « Autre »).
+  const totals = new Map<string, Map<Charge | null, { planned: number; spent: number }>>();
+  const add = (key: string, charge: Charge | null, field: 'planned' | 'spent', amount: number) => {
+    const parts = totals.get(key) ?? new Map<Charge | null, { planned: number; spent: number }>();
+    const part = parts.get(charge) ?? { planned: 0, spent: 0 };
+    part[field] += amount;
+    parts.set(charge, part);
+    totals.set(key, parts);
+  };
+
+  for (const charge of input.charges) {
+    if (!isJointCharge(charge) || charge.periodicity === 'yearly') continue;
+    const amount = cents(chargeAmountAt(charge, input.month));
+    if (amount !== 0) add(known(charge.categoryId), charge, 'planned', amount);
+  }
+  for (const { transaction, classification } of input.items) {
+    if (!transaction.date.startsWith(`${input.month}-`)) continue;
+    for (const { target, amount } of allocations(transaction, classification)) {
+      const expense = -cents(amount);
+      if (target?.kind === 'category') add(known(target.id), null, 'spent', expense);
+      else if (target?.kind === 'charge') {
+        const charge = chargeById.get(target.id);
+        if (!charge) add('', null, 'spent', expense);
+        else if (charge.periodicity !== 'yearly') {
+          add(known(charge.categoryId), charge, 'spent', expense);
+        }
+      }
+    }
+  }
+
+  const result = new Map<string, ReviewPart[]>();
+  for (const [key, parts] of totals) {
+    const entries = [...parts].filter(([, t]) => t.planned !== 0 || t.spent !== 0);
+    const list = [
+      ...entries
+        .filter((e): e is [Charge, { planned: number; spent: number }] => e[0] !== null)
+        .toSorted(([a], [b]) => a.label.localeCompare(b.label, 'fr')),
+      ...entries.filter(([charge]) => charge === null),
+    ].map(([charge, t]) => ({ charge, planned: t.planned / 100, spent: t.spent / 100 }));
+    if (list.length > 0) result.set(key, list);
+  }
+  return result;
+}
+
 /** Opérations du mois écartées du bilan, avec le montant ignoré (positif), par date. */
 export function ignoredOperations(
   items: ReviewInput['items'],

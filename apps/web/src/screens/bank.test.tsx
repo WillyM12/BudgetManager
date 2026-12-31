@@ -581,12 +581,22 @@ describe('bilan du mois', () => {
     );
     expect(lines).toEqual([
       expect.stringMatching(
-        /^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé1 opération/,
+        /^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€DépasséCourses0,00\s€ \/ 1\s100,00\s€Autre1\s180,00\s€1 opération/,
       ),
       expect.stringMatching(
         /^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget1 opération/,
       ),
     ]);
+    // Détail par charge : ce qui est classé dans la catégorie seule va dans « Autre ».
+    // Sans charge (Enfant), rien à détailler.
+    const detail = within(byCategory).getByRole('list', { name: 'Détail de Vie courante' });
+    expect([...detail.children].map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/^Courses0,00\s€ \/ 1\s100,00\s€$/),
+      expect.stringMatching(/^Autre1\s180,00\s€$/),
+    ]);
+    expect(
+      within(byCategory).queryByRole('list', { name: 'Détail de Enfant' }),
+    ).not.toBeInTheDocument();
     // Chaque catégorie déplie ses opérations, qui mènent à leur classement.
     await userEvent.click(
       within(byCategory).getByText(
@@ -638,7 +648,7 @@ describe('bilan du mois', () => {
     );
     expect(lines).toEqual([
       expect.stringMatching(
-        /^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€Dépassé1 opération/,
+        /^Vie courante1\s180,00\s€ \/ 1\s100,00\s€Dépassé de 80,00\s€DépasséCourses0,00\s€ \/ 1\s100,00\s€Autre1\s180,00\s€1 opération/,
       ),
       expect.stringMatching(
         /^Enfant64,27\s€ \/ 0,00\s€À prévoir dans les chargesSans budget1 opération/,

@@ -25,45 +25,54 @@ const BADGE: Record<ReviewStatus, { text: string; className: string | undefined 
   unplanned: { text: 'Sans budget', className: styles.over },
 };
 
-/** Opérations d'une ligne, dépliables, chacune menant à son classement. */
-function Operations({ name, operations }: { name: string; operations: readonly LineOperation[] }) {
-  const count = operations.length;
+/** Opérations, chacune menant à son classement ; `via` : sa charge, quand rien ne les regroupe. */
+function OperationList({
+  operations,
+  via = false,
+}: {
+  operations: readonly LineOperation[];
+  via?: boolean;
+}) {
   return (
-    <details className={styles.details}>
-      <summary>
-        {count} opération{count > 1 ? 's' : ''}
-        <span className={styles.srOnly}> de {name}</span>
-      </summary>
-      <ul className={styles.operations}>
-        {operations.map(({ transaction, amount, charge }, i) => (
-          <li key={`${transaction.id}-${String(i)}`} className={styles.aside}>
-            <Link to={`/operations/${transaction.id}`} className={ui.link}>
-              {dayText(transaction.date)} · {transaction.label}
-              {charge && <span className={styles.via}> · {charge.label}</span>}
-            </Link>
-            <span className={styles.figures}>{formatEuro(amount)}</span>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <ul className={styles.operations}>
+      {operations.map(({ transaction, amount, charge }, i) => (
+        <li key={`${transaction.id}-${String(i)}`} className={styles.aside}>
+          <Link to={`/operations/${transaction.id}`} className={ui.link}>
+            {dayText(transaction.date)} · {transaction.label}
+            {via && charge && <span className={styles.via}> · {charge.label}</span>}
+          </Link>
+          <span className={styles.figures}>{formatEuro(amount)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-/** Statut d'une sous-ligne : comme une catégorie, sans jauge quand rien n'est prévu. */
+/** Statut d'une charge : comme une catégorie, sans jauge quand rien n'est prévu. */
 function partClass(planned: number, spent: number): string {
   if (planned <= 0) return '';
   if (spent > planned) return styles.partOver ?? '';
   return spent >= planned * REVIEW_WARNING_RATIO ? (styles.partCaution ?? '') : '';
 }
 
-/** Sous-ligne : dépensé face au prévu, avec une petite jauge si un budget est prévu. */
-function Part({ label, planned, spent }: { label: string; planned: number; spent: number }) {
+/** Une charge (ou « Autre ») : dépensé face au prévu, sa jauge, puis ses opérations. */
+function Part({
+  label,
+  planned,
+  spent,
+  operations,
+}: {
+  label: string;
+  planned: number;
+  spent: number;
+  operations: readonly LineOperation[];
+}) {
   const scale = Math.max(planned, spent);
   const fill = scale > 0 ? Math.max(spent, 0) / scale : 0;
   return (
     <li className={`${styles.part} ${partClass(planned, spent)}`}>
       <div className={styles.aside}>
-        <span>{label}</span>
+        <span className={styles.partName}>{label}</span>
         <span className={styles.figures}>
           {formatEuro(spent)}
           {planned > 0 && <span> / {formatEuro(planned)}</span>}
@@ -80,36 +89,55 @@ function Part({ label, planned, spent }: { label: string; planned: number; spent
           )}
         </div>
       )}
+      {operations.length > 0 && <OperationList operations={operations} />}
     </li>
   );
 }
 
 /**
- * Dépensé de chaque charge de la catégorie face à son prévu, puis « Autre » :
- * ce qui est classé directement dans la catégorie. Sans charge, rien à détailler.
+ * Opérations d'une ligne, dépliables. Dans une catégorie qui a des charges,
+ * elles se rangent par charge, puis « Autre » (classées dans la catégorie
+ * seule), chaque groupe sous sa jauge.
  */
-function Parts({
+function Operations({
   name,
+  operations,
   parts,
   mealVouchers,
 }: {
   name: string;
+  operations: readonly LineOperation[];
   parts: readonly ReviewPart[];
   mealVouchers: number | undefined;
 }) {
-  if (!parts.some((p) => p.charge !== null)) return null;
+  const grouped = parts.some((p) => p.charge !== null);
+  const count = operations.length;
+  if (!grouped && count === 0) return null;
   return (
-    <ul className={styles.parts} aria-label={`Détail de ${name}`}>
-      {parts.map(({ charge, planned, spent }) => (
-        <Part
-          key={charge?.id ?? 'autre'}
-          label={charge?.label ?? 'Autre'}
-          planned={planned}
-          spent={spent}
-        />
-      ))}
-      {mealVouchers ? <Part label="Tickets restaurant" planned={0} spent={mealVouchers} /> : null}
-    </ul>
+    <details className={styles.details}>
+      <summary>
+        {count === 0 ? 'Détail par charge' : `${String(count)} opération${count > 1 ? 's' : ''}`}
+        <span className={styles.srOnly}> de {name}</span>
+      </summary>
+      {grouped ? (
+        <ul className={styles.parts} aria-label={`Détail de ${name}`}>
+          {parts.map(({ charge, planned, spent }) => (
+            <Part
+              key={charge?.id ?? 'autre'}
+              label={charge?.label ?? 'Autre'}
+              planned={planned}
+              spent={spent}
+              operations={operations.filter((o) => (o.charge?.id ?? null) === (charge?.id ?? null))}
+            />
+          ))}
+          {mealVouchers ? (
+            <Part label="Tickets restaurant" planned={0} spent={mealVouchers} operations={[]} />
+          ) : null}
+        </ul>
+      ) : (
+        <OperationList operations={operations} via />
+      )}
+    </details>
   );
 }
 
@@ -153,8 +181,12 @@ function Line({
         </p>
         <span className={styles.badge}>{BADGE[line.status].text}</span>
       </div>
-      {parts && <Parts name={name} parts={parts} mealVouchers={line.mealVouchers} />}
-      {operations && operations.length > 0 && <Operations name={name} operations={operations} />}
+      <Operations
+        name={name}
+        operations={operations ?? []}
+        parts={parts ?? []}
+        mealVouchers={line.mealVouchers}
+      />
     </li>
   );
 }

@@ -165,16 +165,26 @@ details[open] > summary.aside > span:first-child::before {
   font-size: 14px;
 }
 
-/* Détail d'une catégorie par charge, sous sa jauge. */
+/* Opérations dépliées d'une catégorie, rangées par charge. */
 .parts {
   list-style: none;
-  margin: var(--space-2) 0 0;
-  padding: 2px 0 2px var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: 0 0 0 var(--space-3);
   border-left: 2px solid var(--color-subtle);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
   font-size: 14px;
+}
+
+.partName {
+  font-weight: 600;
+}
+
+/* Les opérations d'une charge, sous sa jauge. */
+.part .operations {
+  margin-top: 4px;
+  padding-left: 0;
 }
 
 .part {
@@ -217,7 +227,7 @@ details[open] > summary.aside > span:first-child::before {
   background: var(--color-ink);
 }
 
-.partOver .figures {
+.partOver > .aside > .figures {
   color: var(--color-status-over);
   font-weight: 600;
 }
